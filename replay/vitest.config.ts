@@ -23,6 +23,7 @@ export default defineConfig({
               serviceBindings: {
                 ANALYTICS: () => new Response("not wired in tests", { status: 503 }),
                 TAGS: () => new Response("not wired in tests", { status: 503 }),
+                SITE_WORKER: () => new Response("not wired in tests", { status: 503 }),
               },
               bindings: {
                 TEST_MIGRATIONS: await readD1Migrations("./migrations"),

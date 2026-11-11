@@ -378,6 +378,7 @@ emails signed-in people at their Google address, never an address an agent suppl
 | `POST /v1/admin/accounts/:id/restore` | `ADMIN_TOKEN` | undo a project deletion before its purge |
 | `GET /v1/admin/pauses`, `POST /v1/admin/accounts/:id/pauses`, `DELETE /v1/admin/accounts/:id/pauses/:capability` | `ADMIN_TOKEN` | capability pauses in force, pause by hand, lift (`pnpm afs pause`, `unpause`) |
 | `POST /v1/internal/pauses {account_id, capability, reason, paused_by, until?, details?}` | `INTERNAL_TOKEN` over a service binding | a service pauses a capability (`requestCapabilityPause()` in `@afs/shared`) |
+| `POST /v1/internal/signups {account_id, service, url}` | `INTERNAL_TOKEN` over a service binding | a service reports a project created on its own host, for the deployment's own analytics (`reportSignup()` in `@afs/shared`; `src/own-analytics.ts`) |
 | `POST /v1/abuse-reports {url_or_resource, kind, details, contact?}`, `GET`, `POST /report-abuse` | none (per-network limit) | abuse reports (MCP `afs_report_abuse`); `GET /v1/admin/abuse-reports`, `PATCH /v1/admin/abuse-reports/:id` with `ADMIN_TOKEN` |
 | `POST /v1/admin/emails/test {email}` | `ADMIN_TOKEN` | send the welcome email to someone who signed in, now (`pnpm afs email-test`) |
 | `GET`, `POST /email/unsubscribe?u=&s=[&c=alerts]` | the signed link | turn off "updates" or "alerts" emails (GET asks, POST does it; mail apps' one-click POST too) |

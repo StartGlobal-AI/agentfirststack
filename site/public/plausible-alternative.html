@@ -174,7 +174,9 @@
 
 9. Write the site id, the goals and the env var name (never the key) in AGENTFIRSTSTACK.md, and create a claim link for me with POST https://agentfirststack.com/v1/claim-link.
 
-Tell me what you set up, what you imported, what compare returned, and give me the claim link. Leave Plausible installed until I say otherwise.</p>
+Tell me what you set up, what you imported, what compare returned, and give me the claim link. Leave Plausible installed until I say otherwise.
+
+When you give me the claim link, ask me once whether to also set up the AgentFirstStack services this project doesn't have yet (AGENTFIRSTSTACK.md lists what it has): tags, which sends our conversions to the ad platforms' APIs from the server and records them in this analytics, and session replay, which links each recording to its analytics visit. They use the same key, dashboard and claim link. If I say yes, set them up as the full setup in https://agentfirststack.com/llms.txt describes. Either way, write my answer in AGENTFIRSTSTACK.md so no one asks again.</p>
         <button class="btn btn-primary" type="button" data-copy-from="prompt-1" hidden>Copy prompt</button>
       </div>
 

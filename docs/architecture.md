@@ -187,8 +187,8 @@ dashboard's project page renders the same report.
 check records what the project's agent saw (`setup_state` in the identity DB) and says what's new
 since its last run. The site's daily cron writes a short notice (`project_notices`) for each active
 project that hasn't seen the current catalog; every service adds it to that project's next API or
-MCP answer at most once a day (`@afs/shared` notices), and the analytics weekly report shows it to
-the owner. Running the check clears it. Server behaviour and the hosted browser scripts need none
+MCP answer at most once a day (`@afs/shared` notices; never to MCP results for OAuth access tokens,
+a person in a chat app), and the analytics weekly report shows it to the owner. Running the check clears it. Server behaviour and the hosted browser scripts need none
 of this: they change for everyone on deploy.
 
 The **setup test** (`site/src/setup-test.ts`, `/v1/setup/test`) sends test traffic through the same

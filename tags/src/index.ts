@@ -41,6 +41,7 @@ app.route(
     keyPrefix: "tags",
     appName: "tags",
     mcpName: "tags",
+    reportSignupsTo: (env) => env.SITE,
     nextSteps: (base) => [
       `POST ${base}/v1/containers { "domain": "example.com" } -> container + <script> snippet.`,
       `GET ${base}/llms.txt for every endpoint, MCP tool and config field.`,

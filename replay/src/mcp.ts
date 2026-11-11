@@ -128,6 +128,7 @@ export function registerTools(t: ToolRegistrar, ctx: Ctx): void {
     "update_replay_site",
     {
       title: "Update replay site",
+      destructive: true,
       description:
         "Change settings; only the fields you pass change, selector and path lists are replaced whole. Values above the deployment's caps are clamped (see notes). Setting analytics_site_id links an analytics site: its tracker then loads this recorder by itself (loads_with_analytics), and signals and JS errors are forwarded there as events. Passing the same analytics_site_id again re-asserts the link (use it when loads_with_analytics is false); null unlinks. Setting tags_container_id (ctr_..., same account) sends tags_signals (rage_click, dead_click, js_error, api_error, survey_response scores) to that tags container as batched server events, which its conversions route to GA4 and ad platforms; get_site shows data.tags_forwarding.",
       input: { site_id: siteId, ...updateSiteInput.shape },
@@ -421,6 +422,7 @@ export function registerTools(t: ToolRegistrar, ctx: Ctx): void {
     "update_segment",
     {
       title: "Update segment",
+      destructive: true,
       description: "Rename a segment or replace its filters (the whole set). Returns matching_now.",
       input: { site_id: siteId, segment_id: segmentId, ...updateSegmentInput.shape },
     },
@@ -470,6 +472,7 @@ export function registerTools(t: ToolRegistrar, ctx: Ctx): void {
     "update_survey",
     {
       title: "Update survey",
+      destructive: true,
       description:
         "Change a survey: only the fields you pass change (each object is replaced whole). status active | paused | closed. Changed questions make a new version; earlier responses keep the wording they answered.",
       input: { site_id: siteId, survey_id: surveyId, ...updateSurveyInput.shape },

@@ -62,8 +62,13 @@ function stubService(service: "analytics" | "tags" | "mail" | "replay"): Fetcher
       name: service,
       version: "test",
       register: (t, auth) => {
-        t.read("whoami", { description: `Who ${service} thinks you are.` }, async () => ({ service, account_id: auth.accountId }));
-        t.write("create_thing", { description: "A write tool, hidden from read-only keys." }, async () => ({ ok: true }));
+        t.read("whoami", { title: "Who am I", description: `Who ${service} thinks you are.` }, async () => ({
+          service,
+          account_id: auth.accountId,
+        }));
+        t.write("create_thing", { title: "Create a thing", description: "A write tool, hidden from read-only keys." }, async () => ({
+          ok: true,
+        }));
       },
     }),
   );

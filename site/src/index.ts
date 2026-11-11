@@ -15,7 +15,7 @@ import { a2aEndpoint } from "./a2a";
 import { mcpGateway } from "./mcp-gateway";
 import { oauthApi, oauthPages } from "./oauth";
 import { noticeBase, refreshNotices } from "./notices";
-import { ownAnalytics, trackCrawl, trackOwn } from "./own-analytics";
+import { ownAnalytics, ownSignupsApi, trackCrawl, trackOwn } from "./own-analytics";
 import { servePage, withAssetHeaders } from "./static-pages";
 import { firstParty, firstPartyEdge } from "./first-party";
 import { userContentSite } from "./user-content";
@@ -33,8 +33,9 @@ import { notifyPendingPauses, pausesApi } from "./pauses";
 //   /             content negotiation (Accept: text/markdown -> /index.md) and discovery Link headers
 //   /mcp          the MCP gateway over every service
 //   /v1/*         the one signup endpoint for the whole platform, key management, claim links,
-//                 first-party domains, abuse reports, the services' /v1/internal/pauses (service
-//                 bindings only), and the operator's /v1/admin/* (ADMIN_TOKEN only)
+//                 first-party domains, abuse reports, the services' /v1/internal/pauses and
+//                 /v1/internal/signups (service bindings only), and the operator's /v1/admin/*
+//                 (ADMIN_TOKEN only)
 //   /report-abuse the abuse report form for people (src/abuse-reports.ts)
 //   /signin, /auth/*, /claim/*, /dashboard/*   optional accounts for people (docs/accounts.md)
 //   /oauth/*, /.well-known/oauth-*             the OAuth 2.1 server for MCP connectors
@@ -154,6 +155,7 @@ app.route("/", usageApi);
 app.route("/", firstPartyDomainsApi);
 app.route("/", emailRoutes);
 app.route("/", pausesApi);
+app.route("/", ownSignupsApi);
 app.route("/", abuseReportsApi);
 // The landing page's live dashboard: our own analytics, from its public share link (src/live-demo.ts).
 app.route("/live", liveDemo);
@@ -171,7 +173,8 @@ app.use("/v1/signup", async (c, next) => {
     .clone()
     .json()
     .catch(() => null)) as { account_id?: unknown } | null;
-  if (typeof body?.account_id === "string") trackOwn(c, { name: "signup", accountId: body.account_id, path: "/v1/signup" });
+  if (typeof body?.account_id === "string")
+    trackOwn(c, { name: "signup", accountId: body.account_id, path: "/v1/signup", props: { service: "platform" } });
 });
 
 app.route(

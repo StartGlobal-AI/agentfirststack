@@ -107,6 +107,7 @@ app.route(
     appName: "mail",
     mcpName: "mail",
     onSignup: async (env, accountId) => ({ inbox: await createDefaultInbox(env, accountId) }),
+    reportSignupsTo: (env) => env.SITE,
     nextSteps: (base) => [
       "Your default inbox is in `inbox`. Use inbox.address in a signup form, then:",
       `curl -H "Authorization: Bearer $KEY" "${base}/v1/inboxes/<inbox.id>/latest-code?from=<the site's domain, e.g. github.com>&timeout=60"  # blocks until that site's code arrives; always pass from: anyone can email the inbox`,

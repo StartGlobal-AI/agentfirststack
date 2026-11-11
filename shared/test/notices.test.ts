@@ -311,8 +311,8 @@ describe("project notices over MCP (handleMcp)", () => {
     name: "t",
     version: "0",
     register: (t: ToolRegistrar) => {
-      t.read("echo", { description: "echo", input: { say: z.string() } }, async ({ say }) => ({ said: say }));
-      t.read("fail", { description: "fails" }, async () => {
+      t.read("echo", { title: "Echo", description: "echo", input: { say: z.string() } }, async ({ say }) => ({ said: say }));
+      t.read("fail", { title: "Fail", description: "fails" }, async () => {
         throw notFound("Thing");
       });
     },
@@ -361,6 +361,25 @@ describe("project notices over MCP (handleMcp)", () => {
     expect((await json(get(env, apiKey.key))).notice).toBeUndefined();
     vi.setSystemTime(t0 + DAY + 1);
     expect((await call(env, apiKey.key, "echo", { say: "tomorrow" })).content).toHaveLength(2);
+  });
+
+  it("never adds it for OAuth access tokens (a person in a chat app)", async () => {
+    const { db, raw, ready } = identity();
+    await ready;
+    const { accountId, apiKey } = await project(db);
+    await addNotice(raw, accountId);
+    const grant = await createApiKey(db, accountId, {
+      keyPrefix: "afs",
+      expiresAt: Date.now() + 3_600_000,
+      oauthGrantId: "grant_test",
+    });
+    const env = { DB: db };
+    const viaOauth = await call(env, grant.key, "echo", { say: "hi" });
+    expect(viaOauth.content).toHaveLength(1);
+    expect(JSON.stringify(viaOauth)).not.toContain(MCP_NOTICE_PREFIX);
+    // The notice is still waiting for the project's agent.
+    expect(await shownAt(raw, accountId)).toBeNull();
+    expect((await call(env, apiKey.key, "echo", { say: "hi" })).content).toHaveLength(2);
   });
 
   it("works with a bare D1 database, and without the table", async () => {

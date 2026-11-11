@@ -49,7 +49,8 @@
 
   // The platform's site: automatic capability pauses (bounce/complaint rates, inbox-creation bursts)
   // are posted to it so the project's people and the operator are emailed at once (if it can't be
-  // reached, the pause is written to AUTH_DB and the site's cron emails). Running only this app?
+  // reached, the pause is written to AUTH_DB and the site's cron emails). A project created on this
+  // host (POST /v1/signup here) is reported to it too, for the deployment's own analytics. Running only this app?
   // Delete this binding (without the site's capability_pauses table nothing is paused).
   "services": [{ "binding": "SITE", "service": "afs-site" }],
 

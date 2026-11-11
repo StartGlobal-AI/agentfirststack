@@ -87,6 +87,7 @@ function registerTools(t: ToolRegistrar, o: OpCtx) {
     "update_container",
     {
       title: "Update container",
+      destructive: true,
       description:
         "Rename a container, set allowed_hostnames (extra hosts, e.g. staging or localhost, allowed to send /collect hits) or protection: auto (default: a network's hits past its daily share are quarantined; during a detected attack data-centre traffic is quarantined and browser conversions aren't forwarded to ad platforms), strict (those attack measures all the time) or off (none; detection and reporting still run). Backend events are never affected.",
       input: { container_id: id, ...containerPatch.shape },
@@ -187,6 +188,7 @@ function registerTools(t: ToolRegistrar, o: OpCtx) {
     "patch_draft",
     {
       title: "Patch draft",
+      destructive: true,
       description:
         "JSON merge patch (RFC 7396) on the draft: objects merge, null deletes a key, arrays (tags, triggers, variables, conversions) are replaced whole. To change one item use upsert_draft_item / remove_draft_item instead. Returns the new draft and validation.",
       input: {
@@ -217,6 +219,7 @@ function registerTools(t: ToolRegistrar, o: OpCtx) {
     "upsert_draft_item",
     {
       title: "Upsert draft item",
+      destructive: true,
       description:
         "Add or replace ONE tag, trigger, variable or conversion in the draft by its key (tags/triggers: id; variables/conversions: name), without resending the other items. The item is validated with its type's schema (400 invalid_config with paths). Returns created, unchanged (an identical item writes nothing), the saved item, the draft's validation and changes_vs_live. Concurrent edits are never lost: pass revision for a strict check (409 revision_conflict), or leave it out to apply on the latest draft.",
       input: {
@@ -257,6 +260,7 @@ function registerTools(t: ToolRegistrar, o: OpCtx) {
     "import_draft",
     {
       title: "Import into draft",
+      destructive: true,
       description:
         'Import a GTM container (format "gtm") or a config of this platform (format "afst", config). data is any of: the export file from GTM Admin > Export Container ({ exportFormatVersion, containerVersion }); a containerVersion on its own (GTM API versions.get / live); or the lists from the GTM API v2 or Google\'s Tag Manager MCP server (list_tags, list_triggers, list_variables), as { "tag": [...], "trigger": [...], "variable": [...], "builtInVariable"?: [...], "customTemplate"?: [...] } (plural keys tags/triggers/variables/builtInVariables/templates work too, and so does each list response as returned, e.g. { "tag": { "tag": [...] } }). The same container maps the same way whichever shape it comes in (input_shape says which was read); pass every page of a paged list, and the templates list if tags use custom templates. GTM tags, triggers and variables are mapped to this platform\'s types (Google tag/GA4, Ads, custom HTML and image, Meta/TikTok/LinkedIn/Pinterest/Reddit/Snap/X/UET templates; page view, click, form, custom event, timer, scroll, visibility, YouTube, trigger groups; data layer, URL, cookie, DOM, lookup, regex and other variables) and every one is reported as mapped, adapted (with a note on the difference) or unmapped (with the reason): nothing is dropped silently. mode merge (default) adds by key with on_conflict overwrite (default) | rename | skip; overwrite replaces the draft. dry_run returns the result without saving. Custom HTML/JS stays custom code (publishing needs a verified domain and a claimed account). The export is untrusted input: at most 2 MB, validated, nothing in it runs during import. Returns counts, report, changes and validation; an import that isn\'t a dry run also returns last_import { at, format, mode, summary: { tags, triggers, variables, conversions, skipped } }, kept on the container (get_container).',
       input: {
@@ -332,6 +336,7 @@ function registerTools(t: ToolRegistrar, o: OpCtx) {
     "publish",
     {
       title: "Publish",
+      destructive: true,
       description:
         "Publish the draft as a new immutable version and make it live (fails with the validation errors if any, including custom code on an unverified domain or from an unclaimed account). Custom code matching a known-bad pattern -> 422 custom_code_blocked with each finding (a strong one also pauses custom code for the project); custom code while it's paused -> 403 capability_paused. Edge cache refreshes within 60s.",
       input: {
@@ -372,6 +377,7 @@ function registerTools(t: ToolRegistrar, o: OpCtx) {
     "update_environment",
     {
       title: "Update environment",
+      destructive: true,
       description: 'Rename an environment, or publish to it: set version to a version number or "draft".',
       input: { container_id: id, environment_id: eid, ...environmentPatch.shape },
     },
@@ -402,6 +408,7 @@ function registerTools(t: ToolRegistrar, o: OpCtx) {
     "put_lookup",
     {
       title: "Put lookup table",
+      destructive: true,
       description:
         'Create or replace a lookup table for server-side enrichment, e.g. SKU -> margin. Destinations read it in settings.params.set: { "value": { "lookup": "sku_margin", "key": "items[].item_id" } } sends the summed margin (times quantity) instead of revenue; { "lookup", "key": "params.sku", "default" } sets one value. Never sent to browsers. Caps: MAX_LOOKUPS_PER_CONTAINER (10), MAX_LOOKUP_ROWS (10000), MAX_LOOKUP_BYTES (1 MB). Idempotent.',
       input: { container_id: id, name: lname, ...lookupInput.shape },
@@ -524,6 +531,7 @@ function registerTools(t: ToolRegistrar, o: OpCtx) {
     "update_destination",
     {
       title: "Update destination",
+      destructive: true,
       description:
         "Change name, enabled, settings (conversions filter, routing conditions, params rules, webhook template; settings replace the old ones whole), or credentials (send only the fields that change; they're merged). Changing credentials (a webhook url included) needs the project's own API key, not an OAuth access token.",
       input: { container_id: id, destination_id: did, ...destinationPatch.shape },
@@ -605,6 +613,7 @@ function registerTools(t: ToolRegistrar, o: OpCtx) {
     "setup_conversion_tracking",
     {
       title: "Set up conversion tracking",
+      destructive: true,
       description:
         "Recipe: give the platforms you use (ids/credentials you have) and the conversions in plain terms (when: thank_you_path | form_selector | data_layer_event | click_selector, value, currency, email source). Writes a complete draft (base tags, triggers, variables, conversions with each platform's standard event names, consent), creates server destinations for platforms with credentials (not with an OAuth access token: those are listed in destination_errors as temporary_credential; analytics needs only site_id where the deployment has the ANALYTICS service binding), validates, and returns what's still missing (with where to find each id) plus next_steps. A conversion gets server: true only when a destination will receive it (notes say why not). ready_to_publish is true only when the draft is valid and every conversion reaches each platform it targets; each delivery gap is listed in missing. Merges into the existing draft by default. Does not publish.",
       input: { container_id: id, ...recipeInput.shape },

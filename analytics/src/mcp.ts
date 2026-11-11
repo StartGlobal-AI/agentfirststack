@@ -168,6 +168,7 @@ export function registerTools(t: ToolRegistrar, ctx: Ctx): void {
     "update_site",
     {
       title: "Update site",
+      destructive: true,
       description:
         "Change a site's settings (name, domain, timezone, visitor_id_mode, retention_days, allowed_hostnames, respect_dnt, exclusions, browser_revenue, trust_browser_user_id, protection: auto | strict | off, replay_proxy_path: where the site's own replay proxy lives, e.g. \"/_r\", set once it is installed). Only the fields you pass change; exclusions replaces the whole rule set (check it with get_exclusions). Lowering retention_days purges older data at once. A new domain has to be verified again. replay_site_id is set only by the replay service (link from the replay site's analytics_site_id); changing it here is refused.",
       input: { site_id: siteId, ...updateSiteInput.shape },
@@ -802,6 +803,7 @@ export function registerTools(t: ToolRegistrar, ctx: Ctx): void {
     "update_annotation",
     {
       title: "Update annotation",
+      destructive: true,
       description: "Change an annotation's title, description, date or end_date.",
       input: { site_id: siteId, annotation_id: z.string(), ...updateAnnotationInput.shape },
     },
@@ -850,6 +852,7 @@ export function registerTools(t: ToolRegistrar, ctx: Ctx): void {
     "update_funnel",
     {
       title: "Update funnel",
+      destructive: true,
       description: "Rename a saved funnel, replace its steps, or change its mode or window.",
       input: { site_id: siteId, funnel_id: z.string(), ...updateFunnelInput.shape },
     },
@@ -886,6 +889,7 @@ export function registerTools(t: ToolRegistrar, ctx: Ctx): void {
     "update_segment",
     {
       title: "Update segment",
+      destructive: true,
       description: "Rename a segment or replace its filters / filters_json.",
       input: { site_id: siteId, segment_id: z.string(), ...updateSegmentInput.shape },
     },
@@ -975,6 +979,7 @@ export function registerTools(t: ToolRegistrar, ctx: Ctx): void {
     "update_alert",
     {
       title: "Update alert",
+      destructive: true,
       description: "Change an alert's name, window, threshold, min_visitors, goal, filters, cooldown, destinations or enabled.",
       input: { site_id: siteId, alert_id: z.string(), ...updateAlertInput.shape },
     },
@@ -1039,6 +1044,7 @@ export function registerTools(t: ToolRegistrar, ctx: Ctx): void {
     "update_report",
     {
       title: "Update report",
+      destructive: true,
       description: "Change a report's name, cadence, schedule, destinations or enabled.",
       input: { site_id: siteId, report_id: z.string(), ...updateReportInput.shape },
     },
@@ -1094,6 +1100,7 @@ export function registerTools(t: ToolRegistrar, ctx: Ctx): void {
     "update_goal",
     {
       title: "Update goal",
+      destructive: true,
       description:
         "Change a goal's name, type, match, value, threshold, props (conditions on the event's props) or counting (every | once_per_visit). Applies retroactively. A rename lists the funnels, alerts and segments that still name the old goal.",
       input: { site_id: siteId, goal_id: z.string(), ...updateGoalInput.shape },

@@ -579,3 +579,107 @@ describe("POST /v1/signup fair use", () => {
     expect(await db.prepare("SELECT ip_hash FROM signup_log WHERE ip_hash IN ('old', 'recent')").first("ip_hash")).toBe("recent");
   });
 });
+
+describe("POST /v1/signup on a service reports to the site", () => {
+  type Env = AuthBindings & { SITE?: Fetcher };
+  const seen: { url: string; headers: Headers; body: Record<string, unknown> }[] = [];
+  let answer = () => Response.json({ counted: true }, { status: 202 });
+  const SITE = {
+    fetch: async (url: string, init: RequestInit) => {
+      seen.push({ url, headers: new Headers(init.headers), body: JSON.parse(String(init.body)) });
+      return answer();
+    },
+  } as unknown as Fetcher;
+  const app = new Hono<{ Bindings: Env; Variables: { auth: AuthContext } }>();
+  app.onError(onError);
+  app.route("/", accountRoutes<Env>({ keyPrefix: "afs", appName: "mail", mcpName: "mail", reportSignupsTo: (env) => env.SITE }));
+  const settle = () => new Promise((r) => setTimeout(r, 0));
+  const signup = async (env: Env, headers: Record<string, string> = {}, body: unknown = {}) => {
+    seen.length = 0;
+    const req = new Request("https://mail.example/v1/signup", {
+      method: "POST",
+      headers: { "content-type": "application/json", "cf-connecting-ip": freshIp(), ...headers },
+      body: JSON.stringify(body),
+    });
+    const res = await app.fetch(req, env);
+    await settle();
+    return res;
+  };
+
+  it("sends the project id, the service and the signup URL over internal auth", async () => {
+    const env = { DB: memoryD1(IDENTITY), INTERNAL_TOKEN: "internal-secret", SITE } as Env;
+    const res = await signup(env, { "user-agent": "curl/8.7.1" }, { name: "acme", email: "a@b.test" });
+    expect(res.status).toBe(201);
+    const { account_id } = (await res.json()) as { account_id: string };
+    expect(seen).toHaveLength(1);
+    expect(seen[0]!.url).toBe("https://site.internal/v1/internal/signups");
+    expect(seen[0]!.headers.get("x-afs-internal")).toBe("internal-secret");
+    expect(seen[0]!.headers.get("x-afs-account")).toBe(account_id);
+    // Nothing else: no name, email, IP or user agent.
+    expect(seen[0]!.body).toEqual({ account_id, service: "mail", url: "https://mail.example/v1/signup" });
+  });
+
+  it("sends nothing for the operator, a GPC or DNT browser, a refused signup, or without the binding or token", async () => {
+    const env = { DB: memoryD1(IDENTITY), INTERNAL_TOKEN: "internal-secret", ADMIN_TOKEN: "adm1n", SITE } as Env;
+    expect((await signup(env, { authorization: "Bearer adm1n" })).status).toBe(201);
+    expect(seen).toHaveLength(0);
+    expect((await signup(env, { "sec-gpc": "1" })).status).toBe(201);
+    expect(seen).toHaveLength(0);
+    expect((await signup(env, { dnt: "1" })).status).toBe(201);
+    expect(seen).toHaveLength(0);
+    expect((await signup(env, {}, { name: 42 })).status).toBe(400);
+    expect(seen).toHaveLength(0);
+    expect((await signup({ ...env, SITE: undefined })).status).toBe(201);
+    expect((await signup({ ...env, INTERNAL_TOKEN: undefined })).status).toBe(201);
+    expect(seen).toHaveLength(0);
+  });
+
+  it("never fails or delays the signup when the site refuses or is down", async () => {
+    const env = { DB: memoryD1(IDENTITY), INTERNAL_TOKEN: "internal-secret", SITE } as Env;
+    answer = () => new Response("down", { status: 503 });
+    expect((await signup(env)).status).toBe(201);
+    answer = () => {
+      throw new Error("unreachable");
+    };
+    expect((await signup(env)).status).toBe(201);
+    answer = () => Response.json({ counted: true }, { status: 202 });
+  });
+});
+
+describe("POST /v1/signup on a service names the other services", () => {
+  const appFor = (appName: string) => {
+    const app = new Hono<{ Bindings: AuthBindings; Variables: { auth: AuthContext } }>();
+    app.onError(onError);
+    app.route("/", accountRoutes<AuthBindings>({ keyPrefix: "afs", appName, mcpName: appName }));
+    return app;
+  };
+  const signup = async (appName: string, env: AuthBindings) => {
+    const req = new Request(`https://${appName}.example/v1/signup`, {
+      method: "POST",
+      headers: { "content-type": "application/json", "cf-connecting-ip": freshIp() },
+      body: "{}",
+    });
+    const res = await appFor(appName).fetch(req, env);
+    expect(res.status).toBe(201);
+    return (await res.json()) as Record<string, unknown> & {
+      also_available?: { note: string; services: Record<string, string>; manual: string };
+    };
+  };
+  const full = () => ({ DB: memoryD1(TEMPLATE), AUTH_DB: memoryD1(IDENTITY), AUTH_ISSUER: "https://platform.example/" });
+
+  it("lists the other three, with the platform's manual, as facts rather than instructions", async () => {
+    const body = await signup("mail", full());
+    expect(Object.keys(body.also_available?.services ?? {})).toEqual(["analytics", "tags", "replay"]);
+    expect(body.also_available?.manual).toBe("https://platform.example/llms.txt");
+    expect(body.also_available?.note).toMatch(/one dashboard and one claim link/);
+    // Nothing in it tells the agent what to do or say.
+    expect(JSON.stringify(body.also_available)).not.toMatch(/\b(ask|tell|offer|suggest|recommend|should|must)\b/i);
+    expect(Object.keys((await signup("analytics", full())).also_available?.services ?? {})).toEqual(["tags", "mail", "replay"]);
+  });
+
+  it("is left out on a single self-hosted app, without AUTH_ISSUER, and on the platform's own signup", async () => {
+    expect((await signup("mail", { DB: memoryD1(IDENTITY), AUTH_ISSUER: "https://platform.example" })).also_available).toBeUndefined();
+    expect((await signup("mail", { ...full(), AUTH_ISSUER: undefined })).also_available).toBeUndefined();
+    expect((await signup("AgentFirstStack", full())).also_available).toBeUndefined();
+  });
+});

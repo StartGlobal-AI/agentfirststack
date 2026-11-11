@@ -691,6 +691,65 @@ export interface AccountRoutesOptions<B extends AuthBindings> {
   nextSteps?: (baseUrl: string) => string[];
   /** Replaces the default `mcp` block of the signup response (e.g. to list several servers). */
   mcp?: (baseUrl: string, apiKey: string) => unknown;
+  /**
+   * The site Worker (a service binding), for a service's own signups: each project created here
+   * is reported to it, so the deployment's own analytics counts it like a signup on the apex,
+   * with `service` = appName (see reportSignup). Unbound (a self-hosted single app): nothing is sent.
+   */
+  reportSignupsTo?: (env: B) => Fetcher | undefined;
+}
+
+/**
+ * Tell the site a project was created on this service's own host (POST mail.<domain>/v1/signup,
+ * ...): its POST /v1/internal/signups sends the deployment's own analytics a `signup` server
+ * event (site/src/own-analytics.ts), as it does for signups on the apex. Sends the project id,
+ * the service and the signup URL, nothing else. Not for the operator's own signups (ADMIN_TOKEN)
+ * or a request that sends Global Privacy Control or Do Not Track. Never throws.
+ */
+export async function reportSignup(
+  site: Fetcher | undefined,
+  env: AuthBindings,
+  req: Request,
+  input: { accountId: string; service: string; url: string; admin: boolean },
+): Promise<void> {
+  if (!site || !env.INTERNAL_TOKEN || input.admin) return;
+  if (req.headers.get("sec-gpc") === "1" || req.headers.get("dnt") === "1") return;
+  try {
+    const res = await site.fetch("https://site.internal/v1/internal/signups", {
+      method: "POST",
+      headers: { "content-type": "application/json", "x-afs-internal": env.INTERNAL_TOKEN, "x-afs-account": input.accountId },
+      body: JSON.stringify({ account_id: input.accountId, service: input.service, url: input.url }),
+    });
+    if (!res.ok) console.warn(JSON.stringify({ event: "signup_report.failed", service: input.service, status: res.status }));
+  } catch (e) {
+    console.warn(JSON.stringify({ event: "signup_report.failed", service: input.service, error: String(e) }));
+  }
+}
+
+/** The four services, one line each, for a service signup's `also_available`. */
+const SERVICE_SUMMARIES: Record<string, string> = {
+  analytics: "Cookieless web analytics: visitors, sources, goals, revenue, AI crawlers and Core Web Vitals.",
+  tags: "A tag manager that sends conversions to the ad platforms' APIs from the server (Meta, Google Ads, TikTok and others) and to analytics.",
+  mail: "Email inboxes: sign up for services and get the verification code or link back, send and receive.",
+  replay: "Session replay masked in the browser, with rage clicks and errors; its sessions link to analytics visits.",
+};
+
+/**
+ * A service signup's `also_available`: the other services the same key works for. Facts only,
+ * never an instruction to the agent (whether to bring them up is the agent's call). Only on a
+ * full deployment: a shared identity DB and the platform's URL (AUTH_ISSUER); a self-hosted
+ * single app has no other services to name.
+ */
+export function alsoAvailable(appName: string, env: AuthBindings): { also_available?: Record<string, unknown> } {
+  const platform = env.AUTH_ISSUER?.trim().replace(/\/+$/, "");
+  if (!platform || !env.AUTH_DB || !(appName in SERVICE_SUMMARIES)) return {};
+  return {
+    also_available: {
+      note: "This key belongs to an AgentFirstStack project, so it also works for these services. They share one dashboard and one claim link.",
+      services: Object.fromEntries(Object.entries(SERVICE_SUMMARIES).filter(([name]) => name !== appName)),
+      manual: `${platform}/llms.txt`,
+    },
+  };
 }
 
 const signupBody = z.object({
@@ -794,6 +853,19 @@ export function accountRoutes<B extends AuthBindings>(opts: AccountRoutesOptions
     await ensureLocalAccount(env, accountId);
     const extra = (await opts.onSignup?.(env, accountId)) ?? {};
     const base = publicBaseUrl(c);
+    if (opts.reportSignupsTo) {
+      const report = reportSignup(opts.reportSignupsTo(env), env, c.req.raw, {
+        accountId,
+        service: opts.appName,
+        url: `${base}/v1/signup`,
+        admin: isAdmin,
+      });
+      try {
+        c.executionCtx.waitUntil(report);
+      } catch {
+        /* no execution context (unit tests): the promise still runs */
+      }
+    }
     return c.json(
       {
         account_id: accountId,
@@ -809,6 +881,7 @@ export function accountRoutes<B extends AuthBindings>(opts: AccountRoutesOptions
         docs: `${base}/llms.txt`,
         ...extra,
         next_steps: opts.nextSteps?.(base) ?? [],
+        ...alsoAvailable(opts.appName, env),
       },
       201,
     );

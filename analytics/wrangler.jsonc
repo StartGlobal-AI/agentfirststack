@@ -68,6 +68,11 @@
   "durable_objects": { "bindings": [{ "name": "SITE", "class_name": "SiteDO" }] },
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["SiteDO"] }],
 
+  // Optional: the site Worker (with INTERNAL_TOKEN), so a project created on this host
+  // (POST /v1/signup here) counts in the deployment's own analytics like one on the apex.
+  // Running only this app? Delete this binding (unbound: nothing is reported).
+  "services": [{ "binding": "SITE_WORKER", "service": "afs-site" }],
+
   "vars": {
     // The URL agents and install snippets use. Empty = the request origin.
     "PUBLIC_BASE_URL": "",

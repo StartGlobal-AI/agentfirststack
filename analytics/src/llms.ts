@@ -25,6 +25,7 @@ export function llmsTxt(base: string, userContent: string | null = null): string
 
 Base URL: ${base}
 Source (AGPL-3.0): https://github.com/StartGlobal-AI/agentfirststack
+Part of AgentFirstStack (https://agentfirststack.com/llms.txt): one key works for all four services (web analytics, tags with server-side conversions, email inboxes and session replay), and they share one dashboard and one claim link.
 Auth: \`Authorization: Bearer <api_key>\` (or \`x-api-key\`). Keys are \`*\` (full) or \`read\` (GET + read-only MCP tools).
 Deleting the project (owner in the dashboard, or an unclaimed project's agent with DELETE https://agentfirststack.com/v1/me) stops its keys and ingest at once and erases this app's data 7 days later.
 Errors: \`{"error":{"code","message","hint","details"}}\`. The hint says how to recover.
@@ -125,7 +126,7 @@ Hostnames: without allowed_hostnames, browser events are accepted only from the 
 
 | Method | Path | |
 |---|---|---|
-| POST | /v1/signup | account + api_key (no auth). Body {name?, email?, signup_token?} |
+| POST | /v1/signup | account + api_key, and also_available: the other services the same key works for (no auth). Body {name?, email?, signup_token?} |
 | GET | /v1/me | account + key info |
 | GET/POST | /v1/keys | list / create key {name?, scope: "*"\\|"read"} |
 | DELETE | /v1/keys/:id | revoke key |

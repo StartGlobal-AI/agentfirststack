@@ -93,7 +93,7 @@ app's `GET /v1/usage` (MCP `get_usage`) shows the ones it enforces, with what an
 | `MAX_EVENTS_PER_ACCOUNT_PER_DAY` / `MAX_EVENTS_PER_DAY` | tags | Browser hits and backend events per account, and for the whole deployment, per UTC day |
 | `PROJECTS_PER_USER_DAILY_LIMIT` | site | New projects one signed-in person may create a day while connecting an app (default 5) |
 | `MAX_FIRST_PARTY_DOMAINS_PER_ACCOUNT` | site | First-party domains per project (with `UNCLAIMED_`; see [First-party domains](#first-party-domains-optional)) |
-| `OWN_ANALYTICS_ACCOUNT_ID` / `OWN_ANALYTICS_SITE_ID` | site | Your own project (`acct_...`) and analytics site (`site_...`): each signup and project claim on the apex is sent there as a server event (`signup`, `project_claimed`); off unless both are set |
+| `OWN_ANALYTICS_ACCOUNT_ID` / `OWN_ANALYTICS_SITE_ID` | site | Your own project (`acct_...`) and analytics site (`site_...`): each signup and project claim is sent there as a server event (`signup` with `props.service` = `platform` for the apex or the service whose host it was made on, `project_claimed`); the services report their signups over their site binding (`SITE` in tags and mail, `SITE_WORKER` in analytics and replay). Off unless both are set |
 | `MAX_HEATMAP_IMAGES_PER_SITE_PER_DAY` / `MAX_HEATMAP_IMAGES_PER_ACCOUNT_PER_DAY` / `MAX_PLATFORM_HEATMAP_IMAGES_PER_DAY` | replay | Heatmap images rendered with Browser Rendering per UTC day (on by default: 10 / 30 / 300; cached images are free) |
 | `MAX_TAGS_EVENTS_PER_SITE_PER_DAY` | replay | Signals and survey scores sent to a linked tags container per site per day (default 500) |
 | `MAX_EVENTS_PER_NETWORK_PER_SITE_PER_DAY` / `MAX_EVENTS_PER_NETWORK_PER_CONTAINER_PER_DAY` | analytics / tags | Attack protection: browser events one network may send a site or container a day; past it they're quarantined (out of reports and the budget, kept 7 days for review, release or purge), not dropped. With `MAX_QUARANTINED_EVENTS_PER_SITE_PER_DAY` / `..._PER_CONTAINER_PER_DAY` capping what's kept, and `UNCLAIMED_` variants. A spike also puts a site under attack for an hour (data-centre networks quarantined, tags holds browser conversions); sites and containers choose `protection: auto, strict or off` |
@@ -170,6 +170,10 @@ repository.
 - Tags has an optional `ANALYTICS` service binding (to `afs-analytics`, added by `pnpm afs config`).
   With it, a tag container's analytics destination needs no API key: events go over the binding as
   the container's account. Without it, pass an `afs_` key in the destination's credentials.
+- Every service has a binding to the site Worker (`SITE` in tags and mail, `SITE_WORKER` in
+  analytics and replay, where `SITE` is the Durable Object): mail and tags pause capabilities
+  through it, and all four report projects created on their own host, so your own analytics counts
+  them. Running one app on its own? Delete that binding from its `wrangler.jsonc`.
 
 `pnpm afs deploy` sets them on every deploy. To change one, edit the file and deploy again.
 

@@ -90,6 +90,7 @@ app.route(
     keyPrefix: "ana",
     appName: "analytics",
     mcpName: "analytics",
+    reportSignupsTo: (env) => env.SITE_WORKER,
     nextSteps: (base) => [
       `Create a site: curl -X POST ${base}/v1/sites -H "Authorization: Bearer $KEY" -d '{"domain":"example.com"}'`,
       "Paste the returned snippet into <head>, open the site once in a browser, then POST /v1/sites/:id/verify.",

@@ -20,6 +20,7 @@ export function llmsTxt(base: string, userContent: string | null = null): string
 
 Base URL: ${base}
 Source (AGPL-3.0): https://github.com/StartGlobal-AI/agentfirststack
+Part of AgentFirstStack (https://agentfirststack.com/llms.txt): one key works for all four services (web analytics, tags with server-side conversions, email inboxes and session replay), and they share one dashboard and one claim link.
 Auth: \`Authorization: Bearer <api_key>\` (or \`x-api-key\`). Keys are \`*\` (full) or \`read\` (GET routes + read-only MCP tools). One AgentFirstStack key works for every app.
 Errors: \`{"error":{"code","message","hint","details"}}\`. The hint says how to recover.
 IDs: wh_... (webhook), whd_... (delivery), evt_... (event), note_... (note), rsite_... (replay site), rs_... (session, generated in the browser), rpl_... (share link), rpt_... (share token), seg_... (segment), rsv_... (survey), rsr_... (survey response). Timestamps: unix ms. JSON is snake_case.
@@ -230,7 +231,7 @@ input into a field), afs.scroll, afs.error, afs.event, afs.tag (afsr('set'), ide
 ## API (all under /v1)
 
 ### Account (shared)
-- POST /v1/signup -> \`{ api_key, account_id, mcp, next_steps }\` (no auth). GET /v1/me. GET, POST /v1/keys \`{name?, scope?: "*"|"read"}\`. DELETE /v1/keys/:id.
+- POST /v1/signup -> \`{ api_key, account_id, mcp, next_steps, also_available }\` (no auth; also_available names the other services the same key works for). GET /v1/me. GET, POST /v1/keys \`{name?, scope?: "*"|"read"}\`. DELETE /v1/keys/:id.
 - Deleting the project (owner in the dashboard, or an unclaimed project's agent with DELETE https://agentfirststack.com/v1/me) stops its keys and recording at once and erases this app's data 7 days later.
 
 ### Usage and limits

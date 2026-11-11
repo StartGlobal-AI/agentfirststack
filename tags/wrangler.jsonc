@@ -94,7 +94,8 @@
   // site of another account. `pnpm afs config` maps afs-analytics to the profile's own Worker.
   // SITE is this deployment's site Worker: a strong abuse signal pauses a capability through its
   // internal route, which emails the project's people and the operator (unbound: the pause is
-  // written to AUTH_DB directly and the site's cron sends the emails).
+  // written to AUTH_DB directly and the site's cron sends the emails). A project created on this
+  // host (POST /v1/signup here) is reported to it too, for the deployment's own analytics.
   "services": [{ "binding": "ANALYTICS", "service": "afs-analytics" }, { "binding": "SITE", "service": "afs-site" }],
 
   // One ContainerDO (SQLite) per container: visitors, event log, dedupe, live config copy.

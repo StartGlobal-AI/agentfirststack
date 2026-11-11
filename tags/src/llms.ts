@@ -8,6 +8,7 @@ export function llmsTxt(base: string): string {
 
 Base URL: ${base}
 Source (AGPL-3.0; the browser runtime is MIT): https://github.com/StartGlobal-AI/agentfirststack
+Part of AgentFirstStack (https://agentfirststack.com/llms.txt): one key works for all four services (web analytics, tags with server-side conversions, email inboxes and session replay), and they share one dashboard and one claim link.
 Auth: \`Authorization: Bearer <api_key>\` (or \`x-api-key\`). Keys: scope "*" (full) or "read" (GET + read-only MCP tools).
 Errors: \`{ "error": { "code", "message", "hint", "details" } }\` (the hint says how to recover).
 JSON is snake_case; timestamps are unix ms.
@@ -42,7 +43,7 @@ MCP: \`claude mcp add --transport http tags ${base}/mcp --header "Authorization:
 ## Endpoints
 
 Public (no key):
-- \`POST /v1/signup\` -> { api_key, account_id, mcp, next_steps }. Body optional: { name?, email?, signup_token? }.
+- \`POST /v1/signup\` -> { api_key, account_id, mcp, next_steps, also_available (the other services the same key works for) }. Body optional: { name?, email?, signup_token? }.
 - \`GET /v1/schema\` -> JSON Schema of the config + catalog (example per variable/trigger/tag type, conversions, consent, standard event names, destination credential schemas and test modes).
 - \`GET /c/:container_id.js\` -> runtime + live config (edge cached 60s, browser 5 min, ETag, header x-afs-version: <live version>). \`?preview=<token>\` serves the draft (or the previewed version) with debug on; \`?env=<token>\` an environment's version.
 - \`POST /collect\` -> browser hits (text/plain JSON; sent by the runtime, not by you: visits, conversions, preview log entries (only with a valid preview token) and tag telemetry). Unknown container id -> 404. The visitor IP is cf-connecting-ip; X-Forwarded-For (and the x-afs-geo-* country, region, city and network) is used only when the request carries the container's x-afs-proxy-key (added by the proxy configs from GET /install?proxy=1) or comes from the platform's edge serving a first-party domain (see "First-party (the default)"). Edge rate limits per client network and per container (conversions tighter) -> 429 rate_limited; past MAX_EVENTS_PER_CONTAINER_PER_DAY, the account's MAX_EVENTS_PER_ACCOUNT_PER_DAY or the deployment's MAX_EVENTS_PER_DAY -> 429 quota_exceeded until 00:00 UTC (the message says which); event store over MAX_CONTAINER_DB_BYTES -> 507 storage_full; suspended account -> 403 account_suspended (the script too). Only known click ids, utm_* and consent keys, 25 scalar params and a bounded first touch are stored. Known bots and headless user agents get 200 { ignored: "bot" }, except preview hits and test hits from a Headless browser (see Test traffic); test hits answer with test: true. Hits attack protection quarantines answer 200 like any other (see "Attack protection").

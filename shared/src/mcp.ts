@@ -19,7 +19,8 @@ import { mcpChallenge } from "./resource";
  *
  * Tools are registered through a ToolRegistrar, which hides write tools from read-only keys
  * and turns thrown ApiErrors into MCP tool errors (with the hint) instead of protocol errors.
- * A successful result may end with the project's notice (notices.ts), at most once a day.
+ * A successful result may end with the project's notice (notices.ts), at most once a day, for API keys
+ * (agents); never for OAuth access tokens (people in a chat app).
  */
 
 export type ToolHandler<S extends z.ZodRawShape> = (args: z.infer<z.ZodObject<S>>) => Promise<unknown>;
@@ -27,7 +28,8 @@ export type ToolHandler<S extends z.ZodRawShape> = (args: z.infer<z.ZodObject<S>
 export interface ToolSpec<S extends z.ZodRawShape> {
   description: string;
   input?: S;
-  title?: string;
+  /** Short human-readable name (MCP `title`): shown in clients' permission prompts; the Claude directory requires one. */
+  title: string;
   /** Mark tools that delete or overwrite (sets the MCP destructiveHint). */
   destructive?: boolean;
   /** Tools that call out to third-party systems (sets openWorldHint). */
@@ -74,7 +76,7 @@ function makeRegistrar(server: McpServer, auth: AuthContext, env: AuthBindings):
       readOnlyHint: readOnly,
       ...(readOnly ? {} : { destructiveHint: !!spec.destructive }),
       ...(spec.openWorld ? { openWorldHint: true } : {}),
-      ...(spec.title ? { title: spec.title } : {}),
+      title: spec.title,
     };
     // The SDK's generics don't line up cleanly with zod v4 raw shapes through a wrapper; the
     // runtime contract (raw shape in, parsed args out) is what matters here.
@@ -83,8 +85,10 @@ function makeRegistrar(server: McpServer, auth: AuthContext, env: AuthBindings):
       name,
       { title: spec.title, description: spec.description, inputSchema: spec.input ?? {}, annotations },
       async (args: z.infer<z.ZodObject<S>>) => {
-        // Cached; a miss is looked up while the tool runs. Never throws.
-        const pending = pendingNotice(env, auth.accountId);
+        // Cached; a miss is looked up while the tool runs. Never throws. OAuth access tokens (a person
+        // chatting in Claude, ChatGPT...) get no notice: text the person didn't ask for has no place in
+        // their tool results, and they see the notice in the dashboard and in email anyway.
+        const pending = auth.oauthGrantId ? Promise.resolve(false) : pendingNotice(env, auth.accountId);
         let result: ReturnType<typeof toolText>;
         try {
           result = toolText(await handler(args));

@@ -79,7 +79,7 @@ analytics goal of the same event name.
 | `show_prompt` | `[data-show-prompt]`: "See the full prompt" in the home setup card | | Showed the pasted prompt |
 | `replay_demo` | `[data-replay]`: Replay, shown in the home setup card once its checklist finishes | | Replayed the demo |
 | `email_click` | `a[href^='mailto:']`: Security, Report abuse, privacy@ | `link_text` | Clicked an email link |
-| `signup` (server) | `POST /v1/signup` on agentfirststack.com answered 201 (`site/src/index.ts`) | `user_id` = the new project's id | Created a project (server) |
+| `signup` (server) | `POST /v1/signup` answered 201 on agentfirststack.com (`site/src/index.ts`) or on a service host, which reports it to the site (`POST /v1/internal/signups`, `site/src/own-analytics.ts`) | `user_id` = the new project's id; `service` = `platform` (the apex), `analytics`, `tags`, `mail` or `replay` | Created a project (server) |
 | `project_claimed` (server) | a claim link was used (`POST /claim/:token`, `site/src/claims.ts`); joined to the claimer's cookieless visit by IP + user agent; skipped for GPC / DNT browsers | `user_id` = project id, `role` | Claimed a project (server) |
 
 Content groups (set 2026-11-07, evaluated at query time so they cover past data too): Home (`/`),
@@ -96,8 +96,11 @@ forwards `rage_click`, `dead_click`, `error_click`, `js_error`, `quick_back` and
 The two server events are sent by `site/src/own-analytics.ts` over the ANALYTICS service binding
 (internal auth, no key). They are on: `deploy/hosted.json` sets `OWN_ANALYTICS_ACCOUNT_ID` and
 `OWN_ANALYTICS_SITE_ID` under `vars.site`, live since the site deploy of 2026-11-05 (Worker version
-`9be8241c`). The first real ones arrive with the next project created or claimed on agentfirststack.com. Signups made on the service hosts
-(`analytics.`, `tags.`, `mail.`, `replay.agentfirststack.com/v1/signup`) aren't counted.
+`9be8241c`). Signups made on the service hosts (`analytics.`, `tags.`, `mail.`,
+`replay.agentfirststack.com/v1/signup`) are counted too once the services are deployed with the
+signup report (added 2026-11-10; before it they were missing, e.g. two of the three outside
+signups of 2026-11-08 to 11-10). Break signups down by where they came in with
+`breakdown=prop:service`; events before 2026-11-10 have no `service`.
 
 AI crawler and search bot visits: the site Worker runs first for every page (`run_worker_first` in
 `site/wrangler.jsonc`, except images, fonts, CSS and JS), serves it from `public/` with the

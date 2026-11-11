@@ -5,6 +5,8 @@ import type { SiteDO } from "./do/site-do";
 export interface Bindings extends AuthBindings {
   DB: D1Database;
   SITE: DurableObjectNamespace<SiteDO>;
+  /** The site Worker (service binding): new projects created here are reported to it (own analytics). */
+  SITE_WORKER?: Fetcher;
   PUBLIC_BASE_URL?: string;
   /**
    * Optional origin of the user-content host (e.g. https://afsusercontent.com): share links point at

@@ -24,6 +24,8 @@ export default defineConfig({
           cloudflareTest(async () => ({
             wrangler: { configPath: "./wrangler.jsonc" },
             miniflare: {
+              // No site Worker in tests: signup reports get a 503 (their test passes its own).
+              serviceBindings: { SITE_WORKER: () => new Response("no site in tests", { status: 503 }) },
               bindings: {
                 SALT_SECRET: "integration-test-salt",
                 DEV_MODE: "true",

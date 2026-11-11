@@ -34,6 +34,28 @@ describe("MCP gateway", () => {
     expect(init.json.result.instructions).toContain("afs_create_claim_link");
   });
 
+  it("lists every tool the way the Claude directory requires: a title, read-only or destructive hints, a short name", async () => {
+    const agent = await signup("dir");
+    const tools = (await mcp(agent.key, "tools/list")).json.result.tools as {
+      name: string;
+      title?: string;
+      annotations?: { title?: string; readOnlyHint?: boolean; destructiveHint?: boolean };
+    }[];
+    for (const t of tools) {
+      expect(t.name.length, t.name).toBeLessThanOrEqual(64);
+      expect(t.title, t.name).toBeTruthy();
+      expect(typeof t.annotations?.readOnlyHint, t.name).toBe("boolean");
+      if (!t.annotations?.readOnlyHint) expect(typeof t.annotations?.destructiveHint, t.name).toBe("boolean");
+    }
+    // A service's tools say which service they belong to, so four "Get usage" tools don't look alike.
+    const who = tools.find((t) => t.name === "mail_whoami");
+    expect(who?.title).toBe("Mail: Who am I");
+    expect(who?.annotations?.title).toBe("Mail: Who am I");
+    // The server's instructions describe the tools; they don't send the model to read anything else.
+    const init = await mcp(agent.key, "initialize", { protocolVersion: "2025-06-18" });
+    expect(init.json.result.instructions).not.toMatch(/llms\.txt|https?:\/\//);
+  });
+
   it("renames the project over REST (PATCH /v1/me) and with afs_update_project; read keys can't", async () => {
     const agent = await signup("dogfood");
     const rest = await call("PATCH", "/v1/me", { key: agent.key, json: { name: "  acme.com\u200b " } });

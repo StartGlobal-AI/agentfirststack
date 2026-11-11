@@ -121,6 +121,7 @@ export function llmsTxt(base: string, sharedDomain: string, env?: AppEnv): strin
 
 Base URL: ${base}
 Source (AGPL-3.0): https://github.com/StartGlobal-AI/agentfirststack
+Part of AgentFirstStack (https://agentfirststack.com/llms.txt): one key works for all four services (web analytics, tags with server-side conversions, email inboxes and session replay), and they share one dashboard and one claim link.
 Shared domain (works instantly for every account): ${sharedDomain}${legacy}${notSending}
 Auth: \`Authorization: Bearer <api_key>\` (or \`x-api-key\`). Keys are "*" (full) or "read" (GET + read-only tools).
 Errors: \`{ "error": { "code", "message", "hint", "details"? } }\`. The hint says how to recover.
@@ -317,7 +318,7 @@ arrives, or one digest a day (and at what hour, in which time zone). Default: of
 ## REST API (all under /v1; all but signup need a key)
 
 ### Account (shared)
-- \`POST /v1/signup\` \`{ name?, email?, signup_token? }\` -> \`{ api_key, account_id, inbox, mcp, next_steps }\`. Creates a default inbox.
+- \`POST /v1/signup\` \`{ name?, email?, signup_token? }\` -> \`{ api_key, account_id, inbox, mcp, next_steps, also_available }\`. Creates a default inbox. also_available names the other services the same key works for.
 - \`GET /v1/me\` -> account and key info.
 - \`GET /v1/keys\`, \`POST /v1/keys\` \`{ name?, scope?: "*"|"read" }\`, \`DELETE /v1/keys/:id\`.
 - \`DELETE /v1/account\` is the platform's own (an API key gets 403 \`forbidden\`): it erases a deleted project's mail 7 days
@@ -598,7 +599,7 @@ Read-only keys see only the read tools. Operator-only arguments (\`auto_configur
 | get_message { message_id, include_html?, max_chars? } | text, codes, links, auth, attachments | GET /v1/messages/:id |
 | get_raw_message { message_id, max_chars? } | MIME source | GET /v1/messages/:id/raw |
 | get_attachment { message_id, attachment_id } | text or base64 (<= 2 MB) | GET /v1/messages/:id/attachments/:aid |
-| get_attachment_text { message_id, attachment_id, max_chars? } | document as Markdown; needs AI binding | GET /v1/messages/:id/attachments/:aid/text |
+| get_attachment_text { message_id, attachment_id, max_chars? } | document as Markdown; listed only on deployments with the AI binding | GET /v1/messages/:id/attachments/:aid/text |
 | analyze_message { message_id } | deliverability checklist | GET /v1/messages/:id/analysis |
 | get_thread { thread_id } | | GET /v1/threads/:id |
 | list_threads { inbox_id?, q?, labels?, after?, before?, limit? } | account-wide without inbox_id | GET /v1/threads |

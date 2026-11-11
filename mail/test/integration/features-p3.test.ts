@@ -2,7 +2,7 @@ import { toBase64 } from "@afs/shared";
 import { describe, expect, it } from "vitest";
 import type { AppEnv } from "../../src/env";
 import { runScheduled } from "../../src/service/send";
-import { E, call, deliver, hosted, makeOauth, mcp, signup, uniq } from "./helpers";
+import { E, call, deliver, hosted, makeOauth, mcp, mcpTools, signup, uniq } from "./helpers";
 
 // The mail feature build, P3: scheduled send, calendar invites, deliverability report, attachment text.
 
@@ -289,6 +289,9 @@ describe("attachment text (Workers AI toMarkdown)", () => {
     } as unknown as Ai;
     const r = await mcp(s.key, "get_attachment_text", { message_id: msg.id, attachment_id: pdf.id }, hosted({ AI }));
     expect(r.text).toMatch(/^<<<UNTRUSTED_ATTACHMENT_TEXT_[a-z0-9]+\nhello\n/);
+    // Without Workers AI every call would fail, so the tool isn't listed at all.
+    expect(await mcpTools(s.key, hosted({ AI }))).toContain("get_attachment_text");
+    expect(await mcpTools(s.key, hosted({}))).not.toContain("get_attachment_text");
   });
 });
 
@@ -305,7 +308,6 @@ describe("llms.txt", () => {
     expect(txt).toContain("Shared-domain send policy: reply_only");
     expect(txt).not.toMatch(/256 MiB/);
     const s = await signup();
-    const { mcpTools } = await import("./helpers");
     for (const tool of await mcpTools(s.key)) expect(txt, tool).toContain(`| ${tool} `);
   });
 });

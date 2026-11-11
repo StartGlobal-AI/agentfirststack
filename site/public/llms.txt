@@ -642,7 +642,8 @@ moment it's deleted): `GET /v1/sites/:id/export` (analytics CSV), `GET /v1/conta
 - JSON is snake_case, timestamps are unix ms, ids look like `site_...`, `ctr_...`, `inb_...`.
 - Notices: when AgentFirstStack has something new for a project (a new setup item since its last
   setup check), an answer to that project's key carries it at most once a day: a top-level
-  `"notice"` field in JSON, an `AFS-Notice` header, or a note at the end of an MCP tool result.
+  `"notice"` field in JSON, an `AFS-Notice` header, or a note at the end of an MCP tool result
+  (API keys only: MCP results for OAuth connections, such as Claude or ChatGPT, never carry it).
   Act on it: run the setup check (`GET https://agentfirststack.com/v1/setup`) and apply what it lists.
 
 ## 12. Fair use on the hosted version

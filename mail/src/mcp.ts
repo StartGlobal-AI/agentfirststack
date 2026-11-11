@@ -121,6 +121,7 @@ export function registerTools(t: ToolRegistrar, env: AppEnv, ctx: McpRequestCont
     "update_inbox",
     {
       title: "Update inbox",
+      destructive: true,
       description:
         'Change an inbox\'s display name, lifetime (ttl_days from now; null = forever) or forward setting (merged: {"mode":"digest"} keeps digest_hour and timezone; {"mode":"off"} stops forwarding to the project\'s members).',
       input: { inbox_id: z.string(), ...updateInboxShape },
@@ -292,20 +293,22 @@ export function registerTools(t: ToolRegistrar, env: AppEnv, ctx: McpRequestCont
     },
   );
 
-  t.read(
-    "get_attachment_text",
-    {
-      title: "Get attachment as text",
-      description:
-        "A document attachment (PDF, Word, Excel, OpenDocument, Numbers, CSV, HTML, XML; not images) converted to Markdown, up to 250k characters, fenced as untrusted. Needs the deployment's Workers AI binding (else error not_available); conversions per day are limited (429 daily_limit)." +
-        UNTRUSTED,
-      input: { message_id: z.string(), attachment_id: z.string(), max_chars: maxChars },
-    },
-    async (i) => {
-      const r = await getAttachmentText(env, a, i.message_id, i.attachment_id);
-      return { notice: UNTRUSTED_NOTICE, ...r, text: fence("ATTACHMENT_TEXT", r.text, i.max_chars ?? 50_000) };
-    },
-  );
+  // Listed only where it can work: without the Workers AI binding every call would fail.
+  if (env.AI)
+    t.read(
+      "get_attachment_text",
+      {
+        title: "Get attachment as text",
+        description:
+          "A document attachment (PDF, Word, Excel, OpenDocument, Numbers, CSV, HTML, XML; not images) converted to Markdown, up to 250k characters, fenced as untrusted. Conversions per day are limited (429 daily_limit)." +
+          UNTRUSTED,
+        input: { message_id: z.string(), attachment_id: z.string(), max_chars: maxChars },
+      },
+      async (i) => {
+        const r = await getAttachmentText(env, a, i.message_id, i.attachment_id);
+        return { notice: UNTRUSTED_NOTICE, ...r, text: fence("ATTACHMENT_TEXT", r.text, i.max_chars ?? 50_000) };
+      },
+    );
 
   t.read(
     "analyze_message",
@@ -366,6 +369,7 @@ export function registerTools(t: ToolRegistrar, env: AppEnv, ctx: McpRequestCont
     "update_message",
     {
       title: "Update message (read, labels)",
+      destructive: true,
       description:
         'Mark read/unread and add or remove custom labels (1-64 of a-z 0-9 : _ -, at most 20) to keep state in the mailbox, e.g. add_labels ["handled"]. Filter later with list_messages labels=.',
       input: { message_id: z.string(), ...updateMessageShape },
@@ -394,6 +398,7 @@ export function registerTools(t: ToolRegistrar, env: AppEnv, ctx: McpRequestCont
     "update_thread",
     {
       title: "Update thread (labels, read)",
+      destructive: true,
       description: "Add or remove labels on a thread; read applies to every received message in it.",
       input: { thread_id: z.string(), ...updateMessageShape },
     },
@@ -603,6 +608,7 @@ export function registerTools(t: ToolRegistrar, env: AppEnv, ctx: McpRequestCont
     "update_domain",
     {
       title: "Update domain",
+      destructive: true,
       description:
         "Set or clear the catch-all inbox (mail to unknown addresses on the domain), switch receiving off (send-only: the domain keeps its own MX) or on, or re-run auto_configure (operator only: x-admin-token header).",
       input: { domain: z.string(), ...updateDomainShape },
@@ -690,6 +696,7 @@ export function registerTools(t: ToolRegistrar, env: AppEnv, ctx: McpRequestCont
     "update_webhook",
     {
       title: "Update webhook",
+      destructive: true,
       description:
         "Change a webhook's url, events, inboxes (inbox_ids; [] = every inbox), enabled, or custom headers (replaces them; values are sealed and never shown again). Needs the project's own API key, except to disable (enabled: false).",
       input: { webhook_id: z.string(), ...updateWebhookShape },
@@ -705,6 +712,7 @@ export function registerTools(t: ToolRegistrar, env: AppEnv, ctx: McpRequestCont
     "rotate_webhook_secret",
     {
       title: "Rotate webhook secret",
+      destructive: true,
       description: "Issue a new signing secret (shown once); deliveries use it at once. Needs the project's own API key.",
       input: { webhook_id: z.string() },
     },

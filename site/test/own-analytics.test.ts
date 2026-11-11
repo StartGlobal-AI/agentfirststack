@@ -41,7 +41,9 @@ describe("own analytics", () => {
     expect(sent[0]?.internal).toBe(env.INTERNAL_TOKEN);
     expect(sent[0]?.authorization).toBeNull();
     expect(JSON.parse(sent[0]?.body ?? "{}")).toEqual({
-      events: [{ name: "signup", user_id: s.json.account_id, url: "https://afs.test/v1/signup", visit: false }],
+      events: [
+        { name: "signup", user_id: s.json.account_id, url: "https://afs.test/v1/signup", props: { service: "platform" }, visit: false },
+      ],
     });
     // The operator's ADMIN_TOKEN signups (the live check) are not conversions either.
     const m = serviceCalls.length;
@@ -53,6 +55,55 @@ describe("own analytics", () => {
     const n = serviceCalls.length;
     const bad = await call("POST", "/v1/signup", { json: { name: 42 }, ip: nextIp(), env });
     expect(bad.status).toBeGreaterThanOrEqual(400);
+    expect(sentSince(n)).toHaveLength(0);
+  });
+
+  it("counts a project a service created on its own host, reported over internal auth", async () => {
+    const env = testEnv(OWN);
+    const REPORT = "https://site.internal/v1/internal/signups";
+    const internal = { "x-afs-internal": env.INTERNAL_TOKEN as string };
+    const body = { account_id: "acct_fromservice0001", service: "mail", url: "https://mail.afs.test/v1/signup?x=1#y" };
+    const before = serviceCalls.length;
+    // Only over a service binding, with the token.
+    expect((await call("POST", "/v1/internal/signups", { json: body, headers: internal, env })).status).toBe(401);
+    expect((await call("POST", REPORT, { json: body, env })).status).toBe(401);
+    expect((await call("POST", REPORT, { json: body, headers: { "x-afs-internal": "wrong" }, env })).status).toBe(401);
+    // Only the four services; "platform" is the apex's own.
+    for (const service of ["platform", "dashboard"])
+      expect((await call("POST", REPORT, { json: { ...body, service }, headers: internal, env })).status).toBe(400);
+    expect(sentSince(before)).toHaveLength(0);
+    const r = await call("POST", REPORT, { json: body, headers: internal, env });
+    expect(r.status).toBe(202);
+    expect(r.json).toEqual({ counted: true });
+    const sent = sentSince(before);
+    expect(sent).toHaveLength(1);
+    expect(sent[0]?.account).toBe(OWN.OWN_ANALYTICS_ACCOUNT_ID);
+    expect(JSON.parse(sent[0]?.body ?? "{}")).toEqual({
+      events: [
+        { name: "signup", user_id: body.account_id, url: "https://mail.afs.test/v1/signup", props: { service: "mail" }, visit: false },
+      ],
+    });
+    // Not an http(s) URL: the apex's signup URL when the site knows its public base, else none
+    // (never the internal origin).
+    const bad = { ...body, service: "tags", url: "javascript:alert(1)" };
+    const m = serviceCalls.length;
+    await call("POST", REPORT, { json: bad, headers: internal, env: { ...env, PUBLIC_BASE_URL: "https://afs.test" } });
+    expect(JSON.parse(sentSince(m)[0]?.body ?? "{}").events[0]).toMatchObject({
+      url: "https://afs.test/v1/signup",
+      props: { service: "tags" },
+    });
+    const k = serviceCalls.length;
+    await call("POST", REPORT, { json: bad, headers: internal, env });
+    expect(JSON.parse(sentSince(k)[0]?.body ?? "{}").events[0]).toEqual({
+      name: "signup",
+      user_id: body.account_id,
+      props: { service: "tags" },
+      visit: false,
+    });
+    // Own analytics off: accepted, nothing sent.
+    const n = serviceCalls.length;
+    const off = await call("POST", REPORT, { json: body, headers: internal, env: testEnv() });
+    expect(off.json).toEqual({ counted: false });
     expect(sentSince(n)).toHaveLength(0);
   });
 

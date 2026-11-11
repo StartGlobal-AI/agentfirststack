@@ -61,7 +61,13 @@
   // caps). Unbound = that route answers 503 heatmap_images_unavailable.
   "browser": { "binding": "BROWSER" },
 
-  "services": [{ "binding": "ANALYTICS", "service": "afs-analytics" }, { "binding": "TAGS", "service": "afs-tags" }],
+  // SITE_WORKER (the site Worker, same internal auth): a project created on this host
+  // (POST /v1/signup here) counts in the deployment's own analytics like one on the apex.
+  "services": [
+    { "binding": "ANALYTICS", "service": "afs-analytics" },
+    { "binding": "TAGS", "service": "afs-tags" },
+    { "binding": "SITE_WORKER", "service": "afs-site" }
+  ],
 
   "vars": {
     // The URL agents and install snippets use. Empty = the request origin.

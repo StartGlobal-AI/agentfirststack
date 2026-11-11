@@ -74,6 +74,7 @@ app.route(
     keyPrefix: "rpy",
     appName: "replay",
     mcpName: "replay",
+    reportSignupsTo: (env) => env.SITE_WORKER,
     nextSteps: (base) => [
       `Create a replay site: curl -X POST ${base}/v1/sites -H "Authorization: Bearer $KEY" -d '{"domain":"example.com"}'`,
       "Paste the returned <script> into <head>, open https://<domain>/?afsr=1 once in a browser, then POST /v1/sites/:id/verify.",

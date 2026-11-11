@@ -5,6 +5,8 @@ import type { ReplaySiteDO } from "./do/site-do";
 export interface Bindings extends AuthBindings {
   DB: D1Database;
   SITE: DurableObjectNamespace<ReplaySiteDO>;
+  /** The site Worker (service binding): new projects created here are reported to it (own analytics). */
+  SITE_WORKER?: Fetcher;
   /** Recording chunks: <site_id>/<session_id>/<seq>, gzip JSON as received. */
   CHUNKS: R2Bucket;
   /**

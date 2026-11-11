@@ -1,17 +1,21 @@
-import type { Context } from "hono";
+import { ApiError, readJson, timingSafeEqual, viaServiceBinding } from "@afs/shared";
+import { type Context, Hono } from "hono";
+import { z } from "zod";
 import type { Bindings, SiteEnv } from "./env";
 import { siteBase } from "./google";
+import { noticeBase } from "./notices";
 import { callService } from "./services";
 
 /**
- * The deployment's own analytics, for the conversions only this Worker sees: a project created
- * (POST /v1/signup here) and a project claimed (POST /claim/:token). They go as server events to
+ * The deployment's own analytics, for the conversions only the backend sees: a project created
+ * (POST /v1/signup here, or on a service's own host, which reports it over POST
+ * /v1/internal/signups) and a project claimed (POST /claim/:token). They go as server events to
  * an analytics site of the deployment's own project, over the ANALYTICS service binding with
  * INTERNAL_TOKEN, so no API key is needed. Off unless OWN_ANALYTICS_ACCOUNT_ID and
  * OWN_ANALYTICS_SITE_ID are both set.
  *
- * What is sent: the event name, the project id the event is about (as user_id), the path and the
- * listed props. Never an email, name, Google id, claim token or key. A claim also passes the
+ * What is sent: the event name, the project id the event is about (as user_id), the URL and the
+ * listed props (a signup's `service`: platform for the apex, else analytics, tags, mail or replay). Never an email, name, Google id, claim token or key. A claim also passes the
  * request's IP and user agent so it joins the claimer's cookieless visit of the public pages
  * (analytics hashes them with a daily salt and stores neither); a browser that sends Global
  * Privacy Control or Do Not Track is not counted at all.
@@ -25,6 +29,11 @@ export interface OwnEvent {
   accountId: string;
   /** Path on this site the event happened at (never with a token in it). */
   path: string;
+  /**
+   * The full URL instead, when it happened on another host of the deployment (a service's
+   * signup); null = send none (this request's own origin would be the internal one).
+   */
+  url?: string | null;
   props?: Record<string, string>;
   /** Join the visitor's own visit: send the request's IP and user agent. */
   visitor?: boolean;
@@ -47,11 +56,9 @@ export function trackOwn(c: Context<SiteEnv>, ev: OwnEvent): void {
   if (!target) return;
   const h = c.req.raw.headers;
   if (h.get("sec-gpc") === "1" || h.get("dnt") === "1") return;
-  const event: Record<string, unknown> = {
-    name: ev.name,
-    user_id: ev.accountId,
-    url: new URL(ev.path, siteBase(c)).href,
-  };
+  const event: Record<string, unknown> = { name: ev.name, user_id: ev.accountId };
+  const url = ev.url === undefined ? new URL(ev.path, siteBase(c)).href : ev.url;
+  if (url) event.url = url;
   if (ev.props) event.props = ev.props;
   // An agent signing up with curl isn't a visit: count the event, not a visitor or session.
   if (!ev.visitor) event.visit = false;
@@ -74,6 +81,54 @@ export function trackOwn(c: Context<SiteEnv>, ev: OwnEvent): void {
     /* no execution context: the promise still runs */
   }
 }
+
+/** Where a project was created: the apex (the platform-wide signup) or one service's own host. */
+export const SIGNUP_SERVICES = ["platform", "analytics", "tags", "mail", "replay"] as const;
+
+const reportedSignup = z.object({
+  account_id: z.string().regex(ACCOUNT),
+  service: z.enum(SIGNUP_SERVICES).exclude(["platform"]),
+  url: z.string().max(300).optional(),
+});
+
+/**
+ * The service's public signup URL (http or https, without query or fragment); else the apex's
+ * (PUBLIC_BASE_URL or AUTH_ISSUER), else none: this request's origin is the internal one.
+ */
+function signupUrl(env: Bindings, raw: string | undefined): string | null {
+  try {
+    const u = new URL(raw ?? "");
+    if (u.protocol === "https:" || u.protocol === "http:") return `${u.origin}${u.pathname}`;
+  } catch {
+    /* not a URL */
+  }
+  const base = noticeBase(env);
+  return base ? `${base}/v1/signup` : null;
+}
+
+/**
+ * POST /v1/internal/signups: a service reports a project created on its own host (reportSignup in
+ * @afs/shared), so it counts in the deployment's own analytics like a signup here. Only the
+ * deployment's own Workers, over a service binding, with INTERNAL_TOKEN.
+ */
+export const ownSignupsApi = new Hono<SiteEnv>();
+
+ownSignupsApi.post("/v1/internal/signups", async (c) => {
+  const secret = c.env.INTERNAL_TOKEN;
+  const presented = c.req.header("x-afs-internal");
+  if (!secret || !presented || !viaServiceBinding(c.req.raw) || !timingSafeEqual(presented, secret))
+    throw new ApiError(401, "unauthorized", "Internal route.", "Only the deployment's own services call this, over a service binding.");
+  const body = await readJson(c, reportedSignup);
+  const counted = !!ownAnalytics(c.env);
+  trackOwn(c, {
+    name: "signup",
+    accountId: body.account_id,
+    path: "/v1/signup",
+    url: signupUrl(c.env, body.url),
+    props: { service: body.service },
+  });
+  return c.json({ counted }, 202);
+});
 
 /**
  * AI crawlers and search bots don't run the tracker, so this Worker reports the bot requests it

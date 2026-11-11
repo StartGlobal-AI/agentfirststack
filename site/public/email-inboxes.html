@@ -168,7 +168,7 @@
 
 2. If this project's .env already has AGENTFIRSTSTACK_API_KEY, use it and read AGENTFIRSTSTACK.md. Otherwise get a key: curl -X POST https://agentfirststack.com/v1/signup, and save api_key in .env as AGENTFIRSTSTACK_API_KEY and in the production secrets.
 
-3. Ask me once, in one message: should the inbox's email be forwarded to me as each one arrives, or as one daily digest (at what hour, in my time zone)? And should the inbox be on @agentfirstinbox.com (no DNS) or on our own domain (DNS records)? If I can't answer, forward each one and use @agentfirstinbox.com.
+3. Ask me once, in one message: should the inbox's email be forwarded to me as each one arrives, or as one daily digest (at what hour, in my time zone)? And should the inbox be on @agentfirstinbox.com (no DNS) or on our own domain (DNS records)? If I can't answer, forward each one and use @agentfirstinbox.com. If this project has a website, also ask in that message whether to set up the AgentFirstStack services it doesn't have yet (AGENTFIRSTSTACK.md lists what it has): web analytics, tags (conversions sent to the ad platforms' APIs from the server and recorded in analytics) and session replay (each recording linked to its analytics visit). They use the same key, dashboard and claim link as this inbox. If I say yes, set them up after the inbox, as the full setup in https://agentfirststack.com/llms.txt describes; if I don't answer, set up only the inbox. Write my answer in AGENTFIRSTSTACK.md so no one asks again.
 
 4. On our own domain: add it with POST https://mail.agentfirststack.com/v1/domains, add the records it returns yourself if you can change our DNS (otherwise give me exactly those records), and run verify until it passes.
 
