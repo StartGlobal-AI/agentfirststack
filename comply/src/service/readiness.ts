@@ -11,7 +11,9 @@ import {
   type Report,
   STALE_AFTER_DAYS,
 } from "../catalog";
+import { githubApp } from "../github/api";
 import { type Ctx, ledgerFailure, ledgerStub } from "./context";
+import { githubSource } from "./sources";
 import { readScope, type Scope } from "./scope";
 import { loadWorkspace, workspaceView } from "./workspace";
 
@@ -58,7 +60,10 @@ export interface ReadinessCheck {
 const receiptBody = z.object({
   id: z.string(),
   observed_at: z.number(),
-  result: z.object({ pass: z.boolean(), finding: z.string().optional() }),
+  /** The organization and repositories the evidence covers. */
+  covers: z.object({ org: z.string(), repos: z.array(z.string()).optional() }).optional(),
+  /** pass null: the evidence can't tell (the collector couldn't see something); fix: what was found to be needed. */
+  result: z.object({ pass: z.boolean().nullable(), finding: z.string().optional(), fix: z.string().optional() }),
 });
 export type Receipt = z.infer<typeof receiptBody>;
 
@@ -67,14 +72,76 @@ export const asReceipt = (body: unknown): Receipt | null => {
   return r.success ? r.data : null;
 };
 
+/** What the readiness check knows about the project's GitHub source. */
+export interface GitHubState {
+  /** The deployment has a GitHub App. */
+  configured: boolean;
+  source: { id: string; status: "pending" | "connected" | "broken"; org: string | null; last_error: string | null } | null;
+}
+
 const DAY = 86_400_000;
 const date = (ms: number) => new Date(ms).toISOString().slice(0, 10);
+const same = (a: string | null | undefined, b: string | null | undefined) => !!a && !!b && a.toLowerCase() === b.toLowerCase();
 
-/** The fix with the scope's values filled in ({org}); per-repository placeholders stay. */
-const fill = (fix: string, scope: Scope) => (scope.github?.org ? fix.replaceAll("{org}", scope.github.org) : fix);
+/** The fix with what's known filled in: {org}, and the source in /v1/sources/:id. Per-repository placeholders stay. */
+function fill(fix: string, scope: Scope, sourceId: string | null) {
+  let out = scope.github?.org ? fix.replaceAll("{org}", scope.github.org) : fix;
+  if (sourceId) out = out.replaceAll("/v1/sources/:id/", `/v1/sources/${sourceId}/`);
+  return out;
+}
 
-function checkOne(c: Control, scope: Scope, receipt: Receipt | null, now: number, base: string): ReadinessCheck {
+interface CheckInput {
+  scope: Scope;
+  receipt: Receipt | null;
+  github: GitHubState;
+  now: number;
+  base: string;
+}
+
+/** Why a GitHub control has no usable receipt, and what to do about it. */
+function noEvidence(c: Control, x: CheckInput, org: string): Omit<ReadinessCheck, "id" | "area" | "criteria" | "title" | "blocks"> {
+  const src = x.github.source;
+  const newLink = `POST ${x.base}/v1/sources {"kind":"github"} (MCP comply_connect_source) returns a connect link: give it to an owner of the ${org} GitHub organization.`;
+  if (c.collector === null)
+    return {
+      status: "unavailable",
+      owner: c.owner,
+      detail: "Comply doesn't collect this yet: it's a population over the observation window, which comes with Type II monitoring.",
+    };
+  if (!x.github.configured)
+    return {
+      status: "unavailable",
+      owner: c.owner,
+      detail: "This deployment has no GitHub App, so GitHub evidence can't be collected here.",
+    };
+  if (!src) return { status: "missing", owner: "agent", detail: "GitHub isn't connected.", fix: newLink };
+  if (src.status === "pending")
+    return {
+      status: "waiting_on_owner",
+      owner: "person:github_owner",
+      detail: `GitHub isn't connected yet: waiting for an owner of ${org} to open the connect link.`,
+      fix: `Give the connect link (connect_url in GET ${x.base}/v1/sources/${src.id}) to an owner of the ${org} GitHub organization. A link that expired: ${newLink}`,
+    };
+  if (src.status === "broken")
+    return {
+      status: "waiting_on_owner",
+      owner: "person:github_owner",
+      detail: `GitHub is disconnected: ${src.last_error ?? "the app lost access"}.`,
+      fix: newLink,
+    };
+  if (!same(src.org, org))
+    return { status: "missing", owner: "agent", detail: `GitHub is connected to ${src.org}, but the scope names ${org}.`, fix: newLink };
+  return {
+    status: "missing",
+    owner: "agent",
+    detail: "GitHub is connected, but nothing was collected yet.",
+    fix: `POST ${x.base}/v1/sources/${src.id}/verify (MCP comply_verify_source) collects now.`,
+  };
+}
+
+function checkOne(c: Control, x: CheckInput): ReadinessCheck {
   const head = { id: c.id, area: c.area, criteria: c.criteria, title: c.title, blocks: c.blocks };
+  const { scope, now, base } = x;
   if (c.source === "github" && !scope.github)
     return {
       ...head,
@@ -83,21 +150,46 @@ function checkOne(c: Control, scope: Scope, receipt: Receipt | null, now: number
       detail: "The scope names no GitHub organization, so there's nothing to check yet.",
       fix: `PUT ${base}/v1/scope {"github":{"org":"<org>","repos":["<org>/<repo>"]}} (MCP comply_set_scope): the organization and repositories with production code, from git remote -v.`,
     };
-  if (!receipt)
-    return {
-      ...head,
-      status: "unavailable",
-      owner: c.owner,
-      detail: "No evidence yet: this deployment has no GitHub connector to collect it, so this control can't be checked.",
-    };
+  const org = scope.github?.org ?? "";
+  const src = x.github.source;
+  // Evidence about another organization (the scope changed since) doesn't count.
+  const receipt = x.receipt && (!x.receipt.covers || same(x.receipt.covers.org, org)) ? x.receipt : null;
+  if (!receipt) return { ...head, ...noEvidence(c, x, org) };
+
   const ev = { receipts: [receipt.id], observed_at: receipt.observed_at };
-  if (!receipt.result.pass)
+  const sourceId = src?.id ?? null;
+  const fix = receipt.result.fix ? fill(receipt.result.fix, scope, sourceId) : fill(c.fix, scope, sourceId);
+  if (receipt.result.pass === false)
     return {
       ...head,
       status: "failing",
       owner: c.owner,
       detail: receipt.result.finding ?? `The check on ${date(receipt.observed_at)} failed.`,
-      fix: fill(c.fix, scope),
+      fix,
+      ...ev,
+    };
+  if (receipt.result.pass === null)
+    return {
+      ...head,
+      status: "unavailable",
+      owner: c.source === "github" ? "person:github_owner" : c.owner,
+      detail: receipt.result.finding ?? "The evidence can't tell.",
+      fix,
+      ...ev,
+    };
+  const collectAgain = sourceId
+    ? `POST ${base}/v1/sources/${sourceId}/verify (MCP comply_verify_source) collects again.`
+    : "Collect this control's evidence again.";
+  const notCovered = receipt.covers?.repos
+    ? (scope.github?.repos ?? []).filter((r) => !receipt.covers!.repos!.some((c2) => same(c2, r)))
+    : [];
+  if (notCovered.length)
+    return {
+      ...head,
+      status: "warning",
+      owner: "agent",
+      detail: `Passed on ${date(receipt.observed_at)}, before ${notCovered.join(", ")} ${notCovered.length === 1 ? "was" : "were"} in scope.`,
+      fix: collectAgain,
       ...ev,
     };
   const staleDays = STALE_AFTER_DAYS[c.frequency];
@@ -108,7 +200,16 @@ function checkOne(c: Control, scope: Scope, receipt: Receipt | null, now: number
       status: "warning",
       owner: "agent",
       detail: `Passed on ${date(receipt.observed_at)}, ${age} days ago; evidence older than ${staleDays} days doesn't count for a ${c.frequency} control.`,
-      fix: "Collect this control's evidence again.",
+      fix: collectAgain,
+      ...ev,
+    };
+  if (src && src.status === "broken")
+    return {
+      ...head,
+      status: "warning",
+      owner: "person:github_owner",
+      detail: `Passed on ${date(receipt.observed_at)}, but GitHub is disconnected (${src.last_error ?? "the app lost access"}), so this evidence will age out.`,
+      fix: `POST ${base}/v1/sources {"kind":"github"} returns a new connect link for an owner of ${org}.`,
       ...ev,
     };
   return { ...head, status: "ok", owner: c.owner, detail: receipt.result.finding ?? `Passed on ${date(receipt.observed_at)}.`, ...ev };
@@ -130,7 +231,13 @@ const who = (o: Owner) => (o === "agent" ? "Agent" : `Person (${o.slice("person:
 /** Needs the agent to act now. */
 const agentNow = (c: ReadinessCheck) => c.owner === "agent" && (c.status === "missing" || c.status === "failing" || c.status === "warning");
 /** Needs a person to act. */
-const personNow = (c: ReadinessCheck) => c.owner !== "agent" && (c.status === "failing" || c.status === "waiting_on_person");
+const personNow = (c: ReadinessCheck) =>
+  c.owner !== "agent" &&
+  (c.status === "failing" ||
+    c.status === "warning" ||
+    c.status === "waiting_on_person" ||
+    c.status === "waiting_on_owner" ||
+    (c.status === "unavailable" && !!c.fix));
 const passes = (c: ReadinessCheck) => c.status === "ok" || c.status === "not_applicable";
 
 export const AGENTS_MD_BLOCK = (base: string) => `<!-- agentfirststack-comply:start -->
@@ -148,18 +255,22 @@ export interface ReadinessInput {
   report: Report;
   scope: Scope;
   receipts: Record<string, Receipt | null>;
+  github: GitHubState;
   now: number;
   base: string;
 }
 
 /** The pure part: controls + scope + receipts -> the answer. */
 export function evaluate(input: ReadinessInput) {
-  const checks = controlsFor(input.report).map((c) => checkOne(c, input.scope, input.receipts[c.id] ?? null, input.now, input.base));
+  const checks = controlsFor(input.report).map((c) =>
+    checkOne(c, { scope: input.scope, receipt: input.receipts[c.id] ?? null, github: input.github, now: input.now, base: input.base }),
+  );
   const counts = Object.fromEntries(STATUSES.map((s) => [s, checks.filter((c) => c.status === s).length])) as Record<Status, number>;
   const pass = checks.filter(passes).length;
   const agent = checks.filter(agentNow);
   const people = checks.filter(personNow);
-  const unavailable = counts.unavailable;
+  // Unavailable with a fix is a person's step (counted with people); without one, nobody can act yet.
+  const unavailable = checks.filter((c) => c.status === "unavailable" && !c.fix).length;
   const ready = CATALOG_COMPLETE && pass === checks.length;
 
   const parts = [`${pass} of ${checks.length} checks pass.`];
@@ -169,7 +280,9 @@ export function evaluate(input: ReadinessInput) {
   if (todo.length) parts.push(`${todo.join("; ").replace(/^./, (x) => x.toUpperCase())}.`);
   if (unavailable) parts.push(`${unavailable} can't be checked yet.`);
   if (!CATALOG_COMPLETE)
-    parts.push(`Catalog ${CATALOG_VERSION} covers GitHub only, so this can't say the project is ready for a ${input.report === "type1" ? "Type I" : "Type II"} report yet.`);
+    parts.push(
+      `Catalog ${CATALOG_VERSION} covers GitHub only, so this can't say the project is ready for a ${input.report === "type1" ? "Type I" : "Type II"} report yet.`,
+    );
 
   const nextSteps: string[] = [];
   const seen = new Set<string>();
@@ -236,7 +349,12 @@ export async function getReadiness(ctx: Ctx, raw: unknown) {
   if ("error" in latest) ledgerFailure(latest);
   const receipts = Object.fromEntries(ids.map((id) => [id, latest.entries[id] ? asReceipt(JSON.parse(latest.entries[id].body)) : null]));
   const now = Date.now();
-  const r = evaluate({ report, scope, receipts, now, base: ctx.baseUrl });
+  const src = await githubSource(ctx.env, ctx.accountId);
+  const github: GitHubState = {
+    configured: !!githubApp(ctx.env),
+    source: src ? { id: src.id, status: src.status, org: src.external_account, last_error: src.last_error } : null,
+  };
+  const r = evaluate({ report, scope, receipts, github, now, base: ctx.baseUrl });
   return {
     framework: w.framework,
     report,

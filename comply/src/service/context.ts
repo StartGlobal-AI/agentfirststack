@@ -32,8 +32,11 @@ export function actorOf(auth: AuthContext): string {
 
 const DEFAULT_ENTRIES_PER_DAY = 1000;
 
-/** Append to the project's ledger as the caller. Every write to Comply goes through here. */
-export async function record(ctx: Ctx, entry: Omit<AppendInput, "actor">): Promise<EntryView> {
+/**
+ * Append to the project's ledger. Every write to Comply goes through here. The actor is the
+ * caller, unless the write is a collector's or a person's (then `actor` names them).
+ */
+export async function record(ctx: Ctx, entry: Omit<AppendInput, "actor">, actor = actorOf(ctx.auth)): Promise<EntryView> {
   const standing = await accountStanding(ctx.env, ctx.accountId);
   const perDay = capFor(
     ctx.env as unknown as Record<string, unknown>,
@@ -41,7 +44,7 @@ export async function record(ctx: Ctx, entry: Omit<AppendInput, "actor">): Promi
     "MAX_LEDGER_ENTRIES_PER_ACCOUNT_PER_DAY",
     DEFAULT_ENTRIES_PER_DAY,
   );
-  const r = await ledgerStub(ctx).append(ctx.accountId, { ...entry, actor: actorOf(ctx.auth) }, Number.isFinite(perDay) ? perDay : null);
+  const r = await ledgerStub(ctx).append(ctx.accountId, { ...entry, actor }, Number.isFinite(perDay) ? perDay : null);
   if ("error" in r) ledgerFailure(r);
   return r.entry;
 }

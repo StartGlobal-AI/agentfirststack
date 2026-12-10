@@ -32,6 +32,12 @@ export default defineConfig({
                 INTERNAL_TOKEN: "",
                 MAX_LEDGER_ENTRIES_PER_ACCOUNT_PER_DAY: "",
                 UNCLAIMED_MAX_LEDGER_ENTRIES_PER_ACCOUNT_PER_DAY: "",
+                // No GitHub App by default (a local .dev.vars may have one); the connector's tests set their own.
+                GITHUB_APP_ID: "",
+                GITHUB_APP_SLUG: "",
+                GITHUB_APP_CLIENT_ID: "",
+                GITHUB_APP_CLIENT_SECRET: "",
+                GITHUB_APP_PRIVATE_KEY: "",
               },
             },
           })),

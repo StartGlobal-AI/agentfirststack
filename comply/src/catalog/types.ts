@@ -40,6 +40,8 @@ export interface Control {
   collect: string[];
   /** What fixes it when it fails. */
   fix: string;
+  /** The collector that writes its receipts (comply/github, ...); null while nothing collects it yet. */
+  collector: string | null;
 }
 
 /** Days after which a passing receipt is too old to count, by frequency (null: never). */

@@ -19,6 +19,16 @@ export interface Bindings extends AuthBindings {
    * Every write to Comply is an entry, so this bounds what one project can store a day.
    */
   MAX_LEDGER_ENTRIES_PER_ACCOUNT_PER_DAY?: string;
+  /**
+   * The deployment's GitHub App (`pnpm afs github-app <profile>` registers it and writes these):
+   * id, slug and client id are vars; the client secret and the PEM private key are secrets. All
+   * five, or GitHub evidence is unavailable on this deployment.
+   */
+  GITHUB_APP_ID?: string;
+  GITHUB_APP_SLUG?: string;
+  GITHUB_APP_CLIENT_ID?: string;
+  GITHUB_APP_CLIENT_SECRET?: string;
+  GITHUB_APP_PRIVATE_KEY?: string;
 }
 
 export type AppEnv = { Bindings: Bindings; Variables: { auth: AuthContext } };

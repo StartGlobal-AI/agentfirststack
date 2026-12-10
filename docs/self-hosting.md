@@ -295,6 +295,34 @@ New share links then point there; a valid old link (`replay.<domain>/play/...`,
 `analytics.<domain>/share/...`) answers 301 to its new URL. Those Workers serve only the share pages
 on that host. Without the field everything stays on the service hosts.
 
+## GitHub evidence for comply (optional)
+
+Comply reads a customer's GitHub organization through a GitHub App that your deployment owns:
+read-only (organization administration, members, repository administration and metadata), no
+webhooks, installable by any organization. Without one, comply's GitHub controls say
+`unavailable` and `POST /v1/sources` answers `503 not_configured`.
+
+1. `pnpm afs github-app mystack --org <your-github-org>` prints a localhost address. Open it in a
+   browser signed in to GitHub as an owner of that organization (leave out `--org` to register it
+   under your own account), confirm on GitHub, and come back to the terminal. GitHub App names are
+   unique across GitHub: the default is `Comply <your domain>`; pass `--name` for another.
+2. It writes `vars.comply` (`GITHUB_APP_ID`, `GITHUB_APP_SLUG`, `GITHUB_APP_CLIENT_ID`) into
+   `deploy/mystack.json` and `comply.GITHUB_APP_CLIENT_SECRET` and `comply.GITHUB_APP_PRIVATE_KEY` into
+   the secrets file. Back the secrets file up.
+3. `pnpm afs deploy mystack comply`, then `pnpm afs check mystack`, which checks all five values
+   arrived.
+
+To register it by hand instead (github.com, Settings, Developer settings, GitHub Apps, New): homepage
+`https://comply.<domain>`; callback URL `https://comply.<domain>/github/callback`; setup URL
+`https://comply.<domain>/github/setup`; "Request user authorization during installation" off;
+webhook off; the four read permissions above; "Any account" can install it. Then put the app's
+id, slug and client id in `vars.comply`, a client secret and a private key (the PEM GitHub
+downloads) in the secrets file's `comply` block, and deploy comply.
+
+Comply never stores a GitHub token: each collection mints a one-hour installation token with the
+private key. To rotate the key, generate a new one in the app's settings, replace
+`GITHUB_APP_PRIVATE_KEY`, deploy comply, then delete the old key on GitHub.
+
 ## A second shared inbox domain (optional)
 
 Inboxes on your apex share its email reputation. To move new shared inboxes to a domain of their

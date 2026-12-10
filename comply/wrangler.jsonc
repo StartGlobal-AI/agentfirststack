@@ -55,7 +55,13 @@
   },
   // Optional fair-use vars (each also takes an UNCLAIMED_<NAME> variant):
   // MAX_LEDGER_ENTRIES_PER_ACCOUNT_PER_DAY (default 1000).
-  // Secrets (wrangler secret put): SIGNUP_TOKEN, ADMIN_TOKEN, INTERNAL_TOKEN.
+  // The GitHub App that collects GitHub evidence (`pnpm afs github-app <profile>` registers it and
+  // writes all five): vars GITHUB_APP_ID, GITHUB_APP_SLUG, GITHUB_APP_CLIENT_ID; secrets
+  // GITHUB_APP_CLIENT_SECRET, GITHUB_APP_PRIVATE_KEY (PEM). Without them GitHub evidence is unavailable.
+  // Secrets (wrangler secret put): SIGNUP_TOKEN, ADMIN_TOKEN, INTERNAL_TOKEN, and the two above.
+
+  // Hourly: collect the connected sources that are due (each about once a day).
+  "triggers": { "crons": ["41 * * * *"] },
 
   "observability": { "enabled": true }
 }

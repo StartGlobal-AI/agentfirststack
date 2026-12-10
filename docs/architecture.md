@@ -55,8 +55,11 @@ D1 holds one compliance workspace per project with its scope. The control catalo
 (`comply/src/catalog`). A `LedgerDO` per project (SQLite, the single writer) keeps an
 append-only, hash-chained ledger of every write, with who made it. The readiness check
 (`GET /v1/readiness`) judges each control from the scope and the newest receipt in the ledger, the
-way the setup check judges a setup. Comply deletes nothing: the platform's purge leaves its
-workspace and ledger in place.
+way the setup check judges a setup. GitHub evidence comes through the deployment's own GitHub App
+(read-only, no webhooks): an organization owner connects it through a link and GitHub's OAuth sign-in,
+and an hourly cron collects each connected source about once a day with a one-hour installation
+token, writing one receipt per control into the ledger. Comply stores no GitHub token. Comply
+deletes nothing: the platform's purge leaves its workspace and ledger in place.
 
 ## First-party collection
 

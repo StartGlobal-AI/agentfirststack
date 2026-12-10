@@ -16,6 +16,7 @@ export const GITHUB_CONTROLS: Control[] = [
     evidence: ["github.org.two_factor_requirement_enabled", "github.org.members_without_2fa"],
     collect: ["GET /orgs/{org} (two_factor_requirement_enabled)", "GET /orgs/{org}/members?filter=2fa_disabled"],
     fix: 'An owner of the GitHub organization turns on "Require two-factor authentication for everyone in the organization" at https://github.com/organizations/{org}/settings/security. GitHub removes members who don\'t have it yet, so first ask anyone listed by GET /orgs/{org}/members?filter=2fa_disabled to set it up.',
+    collector: "comply/github",
   },
   {
     id: "change.branch_protection",
@@ -36,6 +37,7 @@ export const GITHUB_CONTROLS: Control[] = [
       "GET /repos/{owner}/{repo}/branches/{branch}/protection",
     ],
     fix: "Add a ruleset to the default branch of each in-scope repository with the rules pull_request (required_approving_review_count: 1), required_status_checks (the repository's CI checks), non_fast_forward and deletion: gh api -X POST repos/{owner}/{repo}/rulesets --input ruleset.json, or github_repository_ruleset in Terraform. It needs a token with admin rights on the repository; without one, give the same settings to a repository admin.",
+    collector: "comply/github",
   },
   {
     id: "ops.vuln_scanning",
@@ -51,6 +53,7 @@ export const GITHUB_CONTROLS: Control[] = [
     evidence: ["github.repo.vulnerability_alerts_enabled", "github.repo.automated_security_fixes_enabled"],
     collect: ["GET /repos/{owner}/{repo}/vulnerability-alerts", "GET /repos/{owner}/{repo}/automated-security-fixes"],
     fix: "For each in-scope repository: gh api -X PUT repos/{owner}/{repo}/vulnerability-alerts, then gh api -X PUT repos/{owner}/{repo}/automated-security-fixes (or vulnerability_alerts in Terraform's github_repository). It needs admin rights on the repository.",
+    collector: "comply/github",
   },
   {
     id: "ops.vuln_remediation",
@@ -70,6 +73,7 @@ export const GITHUB_CONTROLS: Control[] = [
       "GET /repos/{owner}/{repo}/dependabot/alerts?state=fixed,dismissed",
     ],
     fix: "Merge Dependabot's pull requests, or upgrade the dependency yourself, for the overdue alerts the receipt lists. Dismiss an alert only with a reason: gh api -X PATCH repos/{owner}/{repo}/dependabot/alerts/{number} -f state=dismissed -f dismissed_reason=tolerable_risk -f dismissed_comment='why'.",
+    collector: null,
   },
   {
     id: "change.reviewed_merges",
@@ -90,5 +94,6 @@ export const GITHUB_CONTROLS: Control[] = [
       "GET /repos/{owner}/{repo}/commits?sha={branch}&since={window_start}",
     ],
     fix: "Make change.branch_protection pass so it can't happen again. Each change the receipt lists as merged without an independent approval is an exception: a person reviews it after the fact and records why it happened.",
+    collector: null,
   },
 ];

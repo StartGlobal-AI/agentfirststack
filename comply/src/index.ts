@@ -6,6 +6,8 @@ import { llmsTxt } from "./llms";
 import { MCP_INSTRUCTIONS, registerTools } from "./mcp";
 import { account } from "./routes/account";
 import { api } from "./routes/api";
+import { githubPages } from "./routes/github";
+import { collectDue } from "./service/collect";
 
 export { LedgerDO } from "./do/ledger-do";
 
@@ -26,6 +28,8 @@ app.get("/", (c) => {
     next_steps: [`POST ${base}/v1/signup returns an API key, then POST ${base}/v1/workspace {"framework":"soc2","report":"type1"}.`],
   });
 });
+// Connecting GitHub happens in a person's browser, without a key.
+app.route("/", githubPages);
 app.get("/llms.txt", (c) => c.body(llmsTxt(publicBaseUrl(c)), 200, { "content-type": "text/markdown; charset=utf-8" }));
 
 app.all("/mcp", (c) =>
@@ -56,6 +60,12 @@ app.use("/v1/*", requireAuth<AppEnv>());
 app.route("/v1", api);
 app.route("/v1", account);
 
-export default { fetch: app.fetch } satisfies ExportedHandler<Bindings>;
+export default {
+  fetch: app.fetch,
+  // Hourly: collect the sources that are due (each about once a day).
+  async scheduled(_controller, env, ctx) {
+    ctx.waitUntil(collectDue(env).then((r) => console.log(JSON.stringify({ event: "cron.collect", ...r }))));
+  },
+} satisfies ExportedHandler<Bindings>;
 
 export { app };

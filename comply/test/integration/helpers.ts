@@ -61,17 +61,18 @@ export async function readKey(key: string): Promise<string> {
 
 export const ledger = (account: string) => E.LEDGER.get(E.LEDGER.idFromName(account));
 
-export async function mcp(key: string, method: string, params: unknown = {}) {
+export async function mcp(key: string, method: string, params: unknown = {}, env?: Bindings) {
   return call("POST", "/mcp", {
     key,
     headers: { accept: "application/json, text/event-stream" },
     body: { jsonrpc: "2.0", id: 1, method, params },
+    env,
   });
 }
 
 /** A tool call's result: the parsed JSON of its first text item. */
-export async function tool(key: string, name: string, args: Record<string, unknown> = {}) {
-  const r = await mcp(key, "tools/call", { name, arguments: args });
+export async function tool(key: string, name: string, args: Record<string, unknown> = {}, env?: Bindings) {
+  const r = await mcp(key, "tools/call", { name, arguments: args }, env);
   const text = r.json?.result?.content?.[0]?.text as string | undefined;
   return { isError: !!r.json?.result?.isError, data: text ? JSON.parse(text) : null, raw: r };
 }

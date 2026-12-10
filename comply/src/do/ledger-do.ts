@@ -101,6 +101,11 @@ export class LedgerDO extends DurableObject<Bindings> {
       -- Phase 2: the head, timestamped once a day by an outside RFC 3161 authority.
       CREATE TABLE IF NOT EXISTS daily_roots (day TEXT PRIMARY KEY, seq INTEGER NOT NULL, head TEXT NOT NULL, tsa_token TEXT);
     `);
+    // The body's own id (a receipt's rcpt_...), to find an entry by it. Derived from the body, so
+    // outside the chain: item() checks the body says the same.
+    const cols = this.sql.exec("PRAGMA table_info(entries)").toArray();
+    if (!cols.some((c) => c.name === "item")) this.sql.exec("ALTER TABLE entries ADD COLUMN item TEXT");
+    this.sql.exec("CREATE INDEX IF NOT EXISTS entries_item ON entries(item) WHERE item IS NOT NULL");
   }
 
   /** The project this ledger belongs to: set by the first call, the same on every call after. */
@@ -164,8 +169,12 @@ export class LedgerDO extends DurableObject<Bindings> {
       const created_at = Math.max(now, last ? Number(last.created_at) : 0);
       const meta = { seq, kind: input.kind, ref: input.ref, sha256: await sha256Hex(body), actor: input.actor, created_at };
       const entry_hash = await entryHash(prev, meta);
+      const item =
+        input.body && typeof input.body === "object" && typeof (input.body as { id?: unknown }).id === "string"
+          ? (input.body as { id: string }).id
+          : null;
       this.sql.exec(
-        "INSERT INTO entries (seq, kind, ref, sha256, body, actor, created_at, prev_hash, entry_hash) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+        "INSERT INTO entries (seq, kind, ref, sha256, body, actor, created_at, prev_hash, entry_hash, item) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
         seq,
         meta.kind,
         meta.ref,
@@ -175,6 +184,7 @@ export class LedgerDO extends DurableObject<Bindings> {
         created_at,
         prev,
         entry_hash,
+        item,
       );
       return { entry: { ...meta, prev_hash: prev, entry_hash } };
     });
@@ -223,6 +233,35 @@ export class LedgerDO extends DurableObject<Bindings> {
         first_break: { seq: n, reason: "entry_hash_mismatch", detail: "The chain doesn't end at the head." },
       };
     return { ok: true, verified_entries: n, head, first_break: null };
+  }
+
+  /** The entry whose body has this id (e.g. a receipt), with its place in the chain; null when there is none. */
+  async item(accountId: string, id: string): Promise<{ entry: (EntryView & { body: string }) | null } | LedgerError> {
+    const bad = this.bind(accountId);
+    if (bad) return bad;
+    const row = this.sql
+      .exec(
+        "SELECT seq, kind, ref, sha256, body, actor, created_at, prev_hash, entry_hash FROM entries WHERE item = ? ORDER BY seq LIMIT 1",
+        id,
+      )
+      .toArray()[0];
+    if (!row) return { entry: null };
+    // The index is outside the chain; trust it only when the body agrees.
+    const body = String(row.body);
+    if ((JSON.parse(body) as { id?: unknown }).id !== id) return { entry: null };
+    return {
+      entry: {
+        seq: Number(row.seq),
+        kind: String(row.kind),
+        ref: String(row.ref),
+        sha256: String(row.sha256),
+        actor: String(row.actor),
+        created_at: Number(row.created_at),
+        prev_hash: String(row.prev_hash),
+        entry_hash: String(row.entry_hash),
+        body,
+      },
+    };
   }
 
   /** The newest entry of `kind` for each ref (with its canonical body), e.g. each control's latest receipt. */
