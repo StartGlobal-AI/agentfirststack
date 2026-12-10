@@ -6,8 +6,8 @@ import type { Bindings } from "./env";
  * requireAuth() accepts that as a full-access caller. Nothing here needs an API key.
  */
 
-export type Service = "analytics" | "tags" | "mail" | "replay";
-const BINDING = { analytics: "ANALYTICS", tags: "TAGS", mail: "MAIL", replay: "REPLAY" } as const;
+export type Service = "analytics" | "tags" | "mail" | "replay" | "comply";
+const BINDING = { analytics: "ANALYTICS", tags: "TAGS", mail: "MAIL", replay: "REPLAY", comply: "COMPLY" } as const;
 
 export interface ServiceResult<T = unknown> {
   ok: boolean;

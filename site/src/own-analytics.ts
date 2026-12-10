@@ -83,7 +83,7 @@ export function trackOwn(c: Context<SiteEnv>, ev: OwnEvent): void {
 }
 
 /** Where a project was created: the apex (the platform-wide signup) or one service's own host. */
-export const SIGNUP_SERVICES = ["platform", "analytics", "tags", "mail", "replay"] as const;
+export const SIGNUP_SERVICES = ["platform", "analytics", "tags", "mail", "replay", "comply"] as const;
 
 const reportedSignup = z.object({
   account_id: z.string().regex(ACCOUNT),

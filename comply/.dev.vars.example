@@ -1,0 +1,11 @@
+# Copy to .dev.vars for `pnpm dev`. Never commit .dev.vars.
+DEV_MODE=true
+# Optional: open | token | closed
+# SIGNUP_MODE=open
+# SIGNUP_TOKEN=
+# ADMIN_TOKEN=
+# Optional: same value as the site's; lets the site's dashboard and MCP gateway read this app as a
+# project (x-afs-internal over a service binding).
+# INTERNAL_TOKEN=
+# Optional fair-use controls (README "Config"; each also takes an UNCLAIMED_<NAME> variant):
+# MAX_LEDGER_ENTRIES_PER_ACCOUNT_PER_DAY=

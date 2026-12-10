@@ -50,7 +50,8 @@
     { "binding": "ANALYTICS", "service": "afs-analytics" },
     { "binding": "TAGS", "service": "afs-tags" },
     { "binding": "MAIL", "service": "afs-mail" },
-    { "binding": "REPLAY", "service": "afs-replay" }
+    { "binding": "REPLAY", "service": "afs-replay" },
+    { "binding": "COMPLY", "service": "afs-comply" }
   ],
 
   // The shared identity database: every app binds it as AUTH_DB, so one key works everywhere.

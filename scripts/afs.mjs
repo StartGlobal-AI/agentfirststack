@@ -28,7 +28,9 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
-const APPS = ["site", "analytics", "tags", "mail", "replay"];
+const APPS = ["site", "analytics", "tags", "mail", "replay", "comply"];
+/** The order `deploy` runs in (see cmdDeploy). */
+const DEPLOY_ORDER = ["comply", ...APPS.filter((a) => a !== "comply")];
 const DEPLOY_FILE = "wrangler.deploy.json";
 
 // ---------- helpers ----------
@@ -117,7 +119,14 @@ function names(profile) {
   const p = profile.prefix || "afs";
   return {
     worker: (app) => `${p}-${app}`,
-    d1: { identity: `${p}-identity`, analytics: `${p}-analytics`, tags: `${p}-tags`, mail: `${p}-mail`, replay: `${p}-replay` },
+    d1: {
+      identity: `${p}-identity`,
+      analytics: `${p}-analytics`,
+      tags: `${p}-tags`,
+      mail: `${p}-mail`,
+      replay: `${p}-replay`,
+      comply: `${p}-comply`,
+    },
     mailBlobs: `${p}-mail-blobs`,
     // R2 bucket per app that has one: mail's message blobs, replay's recording chunks.
     r2: { mail: `${p}-mail-blobs`, replay: `${p}-replay-chunks` },
@@ -356,8 +365,11 @@ async function cmdDeploy(name, apps, opts) {
   if (secrets && !opts["skip-secrets"] && !secrets.INTERNAL_TOKEN) {
     log(`! deploy/${name}.secrets.json has no INTERNAL_TOKEN: the dashboard can't list resources. \`pnpm afs init ${name}\` adds one.`);
   }
-  // Identity first: every app authenticates against it.
-  const order = APPS.filter((a) => targets.includes(a));
+  // Identity first: every app authenticates against it. Comply goes before the site, though: the
+  // site binds to every service, Cloudflare refuses a binding to a Worker that doesn't exist yet,
+  // and comply is the service a deployment is most likely not to have yet. Its own step applies
+  // the identity migrations too (its AUTH_DB), so identity still comes first.
+  const order = DEPLOY_ORDER.filter((a) => targets.includes(a));
   for (const app of order) {
     log(`\n━━ ${app}`);
     const cfg = JSON.parse(readFileSync(join(ROOT, app, DEPLOY_FILE), "utf8"));
@@ -374,7 +386,12 @@ async function cmdDeploy(name, apps, opts) {
       if (!m.ok) die(`Migrations for ${app} ${db.binding} failed.`);
     }
     if (app === "site") keepFirstPartyRoutes(cfg);
-    if (!wrangler(app, ["deploy", "-c", DEPLOY_FILE]).ok) die(`wrangler deploy failed for ${app}.`);
+    if (!wrangler(app, ["deploy", "-c", DEPLOY_FILE]).ok)
+      die(
+        app === "site"
+          ? `wrangler deploy failed for site. If the error is about a service binding, the Worker it names doesn't exist yet: deploy that app first (pnpm afs deploy ${name} <app>), then the site.`
+          : `wrangler deploy failed for ${app}.`,
+      );
     if (secrets && !opts["skip-secrets"]) {
       const appSecrets = secretsFor(secrets, app);
       if (Object.keys(appSecrets).length) {
@@ -562,7 +579,7 @@ async function cmdCheck(name) {
   for (const [label, url] of [
     ["landing page", `${base("site")}/`],
     ["platform manual", `${base("site")}/llms.txt`],
-    ...["analytics", "tags", "mail", "replay"].map((a) => [`${a} manual`, `${base(a)}/llms.txt`]),
+    ...["analytics", "tags", "mail", "replay", "comply"].map((a) => [`${a} manual`, `${base(a)}/llms.txt`]),
   ]) {
     const r = await call(url);
     step(label, r.status === 200, url);
@@ -607,6 +624,10 @@ async function cmdCheck(name) {
     const want = `${base("replay")}/r/${rsite.json.site.id}.js`;
     step("analytics: tracker answer names the replay loader", pv.json?.r === want, pv.json?.r ?? `HTTP ${pv.status}`);
   }
+  // Comply keeps every workspace and ledger for good, so the check only reads: the readiness
+  // check answers for a project without a workspace and creates nothing.
+  const ready = await call(`${base("comply")}/v1/readiness`, { headers: H });
+  step("comply: readiness check with the shared key", ready.status === 200 && ready.json?.workspace === null, `HTTP ${ready.status}`);
   // The user-content domain: each route reaches its Worker, which serves only share pages there.
   const uc = userContentDomain(profile);
   if (uc) {
@@ -630,7 +651,7 @@ async function cmdCheck(name) {
   }
   const claim = await call(`${base("site")}/v1/claim-link`, { method: "POST", headers: H });
   step("claim link", claim.status === 201 && String(claim.json?.url ?? "").startsWith(`${base("site")}/claim/`));
-  for (const app of ["analytics", "tags", "mail", "replay"]) {
+  for (const app of ["analytics", "tags", "mail", "replay", "comply"]) {
     const t = await call(`${base(app)}/mcp`, {
       method: "POST",
       headers: { ...H, accept: "application/json, text/event-stream" },

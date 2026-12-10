@@ -6,6 +6,15 @@ All notable changes to this project. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- **Comply (`comply/`), phase 1, first slice: SOC 2 readiness that the agent runs** (design: `docs/proposals/comply.md`). A sixth app at `comply.<domain>`.
+  - A compliance workspace per project: `POST /v1/workspace` (idempotent; returns the scoping questions, each marked as the agent's or the person's) and `GET /v1/workspace`. A scope of systems only, no personal data: `GET`/`PUT /v1/scope` (the sections sent replace those sections, `null` clears one, the rest stay; a no-op changes nothing).
+  - The readiness check, `GET /v1/readiness[?report=type1|type2]`: the setup check's statuses plus `waiting_on_person` and `not_applicable`, who acts next, the exact fix, `next_steps`, `report_markdown` and `agents_md`. It reads only the scope and the receipts in the ledger. Catalog v0 (`comply/src/catalog`, `GET /v1/controls[/:id]`) has five GitHub controls; until the catalog is complete the check never says `ready: true`.
+  - The ledger: a `LedgerDO` (SQLite Durable Object) per project, append-only and hash-chained (`entry_hash = sha256(prev_hash ‖ canonical(entry))`, RFC 8785 canonical JSON, a genesis bound to the project). Every write is an entry, with the key, OAuth grant or platform behind it. `GET /v1/ledger/head` and `GET /v1/ledger/verify` recompute the chain. `MAX_LEDGER_ENTRIES_PER_ACCOUNT_PER_DAY` (default 1000, with an `UNCLAIMED_` variant).
+  - MCP tools `create_workspace`, `get_workspace`, `get_scope`, `set_scope`, `get_readiness`, `list_controls`, `get_control` and `verify_ledger`, which the platform gateway lists as `comply_*`. The site binds to the new Worker as `COMPLY`, and signups on comply's host count like the others.
+  - `pnpm afs`: comply is an app (D1 `<prefix>-comply`; `init` creates it). `deploy` runs it before the site, and `check` reads its manual, its MCP tools and the readiness check.
+
 ### Security
 
 - **Abuse handling: capability pauses, abuse reports, a signup proof of work, an Acceptable Use Policy** (hardening round after an external review). Strong abuse signals now pause one capability automatically; suspending an account stays a person's decision.

@@ -1,0 +1,27 @@
+{
+  "name": "@afs/comply",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "AgentFirstStack Comply: SOC 2 readiness an agent runs. Workspace and scope, the readiness check over a versioned control catalog, and a hash-chained evidence ledger per project.",
+  "scripts": {
+    "dev": "wrangler dev --port 8791",
+    "types": "wrangler types --strict-vars=false",
+    "typecheck": "wrangler types --strict-vars=false >/dev/null && tsc --noEmit",
+    "test": "vitest run",
+    "db:migrate:local": "wrangler d1 migrations apply DB --local && wrangler d1 migrations apply AUTH_DB --local",
+    "smoke": "bash scripts/smoke.sh",
+    "deploy": "echo 'Deploy from the repo root: pnpm afs deploy <profile> comply  (see docs/self-hosting.md)' && exit 1"
+  },
+  "dependencies": {
+    "@afs/shared": "workspace:*",
+    "hono": "^4.13.16",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@cloudflare/vitest-plugin": "^1.5.1",
+    "typescript": "^5.9.3",
+    "vitest": "^4.1.0",
+    "wrangler": "^4.156.2"
+  }
+}

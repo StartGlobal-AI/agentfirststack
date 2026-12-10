@@ -9,7 +9,7 @@ agentfirststack.com, so this path is exercised on every release.
 - A Cloudflare account on the **Workers Paid** plan. Queues and Email Sending to arbitrary
   recipients need it; everything else runs on Free.
 - A domain whose DNS is on Cloudflare (a zone in that account). The landing page and signup go on
-  the apex, the services on `analytics.`, `tags.`, `mail.` and `replay.` subdomains, and inboxes
+  the apex, the services on `analytics.`, `tags.`, `mail.`, `replay.` and `comply.` subdomains, and inboxes
   on the apex (`anything@yourdomain`) unless you set a separate `mail_domain`. Optional extra
   zones: a [user-content domain](#a-user-content-domain-optional) for share pages and a
   [second shared inbox domain](#a-second-shared-inbox-domain-optional).
@@ -28,7 +28,7 @@ pnpm install
 # 1. Create the D1 databases, R2 buckets and queues; write deploy/mystack.json and its secrets file
 pnpm afs init mystack --domain example.com --account <your-account-id>
 
-# 2. Generate configs, apply D1 migrations, deploy the five Workers, set their secrets
+# 2. Generate configs, apply D1 migrations, deploy the six Workers, set their secrets
 pnpm afs deploy mystack
 
 # 3. Mail only: Email Routing catch-all to the mail Worker + Email Sending for the domain
@@ -144,13 +144,18 @@ pnpm afs check mystack
 Migrations are forward-only and additive (see [operations.md](operations.md)), so deploying a
 newer version over an older one is safe. Read `CHANGELOG.md` before upgrading across versions.
 
+A release that adds an app (comply was the sixth) needs its resources first: run
+`pnpm afs init mystack` again, which creates what's missing (comply's D1 database,
+`<prefix>-comply`) and keeps everything else, then deploy. `deploy` runs comply before the site,
+because the site binds to it and Cloudflare refuses a binding to a Worker that doesn't exist yet.
+
 ## Secrets
 
 `deploy/mystack.secrets.json` is created by `init` and is git-ignored. Back it up outside the
 repository.
 
 - `ADMIN_TOKEN`: operator access (signup when closed, admin-only mail features).
-- `INTERNAL_TOKEN` (top level, set on all five Workers): lets the site call the services as a
+- `INTERNAL_TOKEN` (top level, set on all six Workers): lets the site call the services as a
   project over service bindings: the dashboard, the setup check and test, and erasing deleted
   projects. `init` generates it (and adds it to an older secrets file when you re-run it). Without
   it the dashboard and the setup check show the services as unavailable, deleted projects are
