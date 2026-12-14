@@ -75,7 +75,10 @@
         clearTimeout(timer);
         button.classList.toggle("is-copied", ok);
         button.setAttribute("aria-label", ok ? "Copied" : "Copy the install command");
-        if (status) status.textContent = ok ? "Copied. Run it in your project's folder." : "Couldn't copy automatically. Select the command and copy it.";
+        if (status)
+          status.textContent = ok
+            ? "Copied. Run it in your project's folder."
+            : "Couldn't copy automatically. Select the command and copy it.";
         timer = setTimeout(function () {
           button.classList.remove("is-copied");
           button.setAttribute("aria-label", "Copy the install command");

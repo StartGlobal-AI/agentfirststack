@@ -281,7 +281,9 @@ a {
   color: rgba(232, 240, 255, 0.6);
   background: transparent;
   cursor: pointer;
-  transition: color 160ms ease, background-color 160ms ease;
+  transition:
+    color 160ms ease,
+    background-color 160ms ease;
 }
 .cmd-copy:hover {
   color: var(--ice);
