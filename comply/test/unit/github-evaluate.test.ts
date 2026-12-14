@@ -30,7 +30,14 @@ describe("branch protection", () => {
   });
 
   it("rulesets alone, classic protection alone, or both together can pass", () => {
-    expect(judgeBranchProtection("acme", [repo({ rules: full })]).pass).toBe(true);
+    expect(judgeBranchProtection("acme", [repo({ rules: full })])).toMatchObject({
+      pass: true,
+      finding:
+        "acme/api protects its default branch: a pull request with an approval, passing status checks, no force pushes and no deletion.",
+    });
+    expect(judgeBranchProtection("acme", [repo({ rules: full }), repo({ repo: "acme/web", rules: full })]).finding).toMatch(
+      /^All 2 in-scope repositories protect their default branch/,
+    );
     const classic = { required_approving_review_count: 1, required_status_checks: 1, allow_force_pushes: false, allow_deletions: false };
     expect(judgeBranchProtection("acme", [repo({ classic })]).pass).toBe(true);
     // Reviews from a ruleset, checks and force-push protection from classic protection.
@@ -74,7 +81,8 @@ describe("branch protection", () => {
 describe("Dependabot", () => {
   it("needs alerts and security updates on every repository", () => {
     const on = { repo: "acme/api", visible: true, alerts: true, securityUpdates: true };
-    expect(judgeVulnScanning("acme", [on]).pass).toBe(true);
+    expect(judgeVulnScanning("acme", [on]).finding).toBe("Dependabot alerts and security updates are on for acme/api.");
+    expect(judgeVulnScanning("acme", [on, { ...on, repo: "acme/web" }]).finding).toContain("on for all 2 in-scope repositories");
     const off = judgeVulnScanning("acme", [on, { ...on, repo: "acme/web", securityUpdates: false }]);
     expect(off.pass).toBe(false);
     expect(off.finding).toBe("acme/web has Dependabot security updates off.");

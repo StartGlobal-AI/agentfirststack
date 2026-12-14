@@ -124,7 +124,7 @@ export function judgeBranchProtection(org: string, repos: RepoBranch[]): Judgmen
   if (pass === true)
     return {
       pass,
-      finding: `All ${plural(out.length, "in-scope repository", "in-scope repositories")} protect the default branch: ${list(Object.values(REQUIREMENTS))}.`,
+      finding: `${out.length === 1 ? `${out[0]!.repo} protects its default branch` : `All ${out.length} in-scope repositories protect their default branch`}: ${list(Object.values(REQUIREMENTS))}.`,
       repos: out,
     };
   const parts = failing.map((r) => `${r.repo} is missing ${list(r.missing ?? [])}`);
@@ -181,7 +181,7 @@ export function judgeVulnScanning(org: string, repos: RepoScanning[]): Judgment 
   if (pass === true)
     return {
       pass,
-      finding: `Dependabot alerts and security updates are on for all ${plural(out.length, "in-scope repository", "in-scope repositories")}.`,
+      finding: `Dependabot alerts and security updates are on for ${out.length === 1 ? out[0]!.repo : `all ${out.length} in-scope repositories`}.`,
       repos: out,
     };
   const off = out.filter((r) => r.pass === false).map((r) => `${r.repo} has ${list(r.missing ?? [])} off`);
