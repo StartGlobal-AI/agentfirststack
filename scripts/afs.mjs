@@ -436,7 +436,9 @@ function keepFirstPartyRoutes(cfg) {
     /* below */
   }
   if (r.status !== 0 || !hostnames) {
-    log("! Couldn't read the first-party domains: the deploy drops their routes and the step after it puts them back (a few seconds of 522).");
+    log(
+      "! Couldn't read the first-party domains: the deploy drops their routes and the step after it puts them back (a few seconds of 522).",
+    );
     return;
   }
   const HOST = /^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z][a-z0-9-]{0,61}[a-z0-9]$/;

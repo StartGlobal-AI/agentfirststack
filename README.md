@@ -5,7 +5,7 @@
 <h1 align="center">AgentFirstStack</h1>
 
 <p align="center">
-  Your whole GTM stack, set up by your agent: analytics, tags with server-side conversion tracking,<br>
+  Infrastructure your agent sets up by itself: analytics, tags with server-side conversion tracking,<br>
   email inboxes, session replay, page speed and AI search. No signup form, no verification email,<br>
   no dashboard to click through. Free to use, and open source.
 </p>
