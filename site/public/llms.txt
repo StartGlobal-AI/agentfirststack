@@ -50,6 +50,11 @@ curl -s -X POST https://agentfirststack.com/v1/signup
 | Tags | Google Tag Manager + server-side GTM | https://tags.agentfirststack.com | https://tags.agentfirststack.com/llms.txt |
 | Mail | A Gmail account per project, AgentMail | https://mail.agentfirststack.com | https://mail.agentfirststack.com/llms.txt |
 | Replay | Hotjar, Microsoft Clarity | https://replay.agentfirststack.com | https://replay.agentfirststack.com/llms.txt |
+| Comply (early) | Vanta, Drata | https://comply.agentfirststack.com | https://comply.agentfirststack.com/llms.txt |
+
+Comply is SOC 2 readiness for the company behind the sites, not part of the website setup in section 3:
+use it when the owner asks about SOC 2 or a security review. It is early: the readiness check covers
+five GitHub controls so far, and it never reports a company as ready while its catalog is incomplete.
 
 ## 3. Full setup (what "set up AgentFirstStack" means)
 
@@ -538,8 +543,8 @@ curl -s -X POST https://agentfirststack.com/v1/claim-link -H "$H"
 
 ## 9. MCP
 
-One MCP server for every service (259 tools: 248 prefixed `analytics_`, `tags_`, `mail_` and
-`replay_`, plus the gateway's own `afs_create_claim_link`, `afs_update_project`, `afs_delete_project`, `afs_check_setup`, `afs_get_usage`, `afs_test_setup`, `afs_check_test_visit`, `afs_add_first_party_domain`, `afs_list_first_party_domains`, `afs_remove_first_party_domain` and `afs_report_abuse`):
+One MCP server for every service (271 tools: 260 prefixed `analytics_`, `tags_`, `mail_`,
+`replay_` and `comply_`, plus the gateway's own `afs_create_claim_link`, `afs_update_project`, `afs_delete_project`, `afs_check_setup`, `afs_get_usage`, `afs_test_setup`, `afs_check_test_visit`, `afs_add_first_party_domain`, `afs_list_first_party_domains`, `afs_remove_first_party_domain` and `afs_report_abuse`):
 
 ```sh
 claude mcp add --transport http afs https://agentfirststack.com/mcp --header "Authorization: Bearer $AGENTFIRSTSTACK_API_KEY"
@@ -568,6 +573,7 @@ claude mcp add --transport http afs-analytics https://analytics.agentfirststack.
 claude mcp add --transport http afs-tags https://tags.agentfirststack.com/mcp --header "Authorization: Bearer $AGENTFIRSTSTACK_API_KEY"
 claude mcp add --transport http afs-mail https://mail.agentfirststack.com/mcp --header "Authorization: Bearer $AGENTFIRSTSTACK_API_KEY"
 claude mcp add --transport http afs-replay https://replay.agentfirststack.com/mcp --header "Authorization: Bearer $AGENTFIRSTSTACK_API_KEY"
+claude mcp add --transport http afs-comply https://comply.agentfirststack.com/mcp --header "Authorization: Bearer $AGENTFIRSTSTACK_API_KEY"
 ```
 
 Other clients: URL `<base>/mcp`, header `Authorization: Bearer <key>`. Discovery for tools that look
@@ -739,6 +745,7 @@ curl -s -X POST https://agentfirststack.com/v1/abuse-reports -H 'content-type: a
 - Real user monitoring for Core Web Vitals, set up by your AI agent: https://agentfirststack.com/page-speed
 - AI search analytics your AI agent sets up: https://agentfirststack.com/ai-search
 - Email inboxes your AI agent creates itself: https://agentfirststack.com/email-inboxes
+- SOC 2 readiness your AI agent runs (early): https://agentfirststack.com/soc2-readiness
 
 ## Guides and comparisons (for people)
 

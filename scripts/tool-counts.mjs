@@ -17,7 +17,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
-const APPS = ["analytics", "tags", "mail", "replay"];
+const APPS = ["analytics", "tags", "mail", "replay", "comply"];
 const check = process.argv.includes("--check");
 
 const tools = {};
@@ -59,14 +59,14 @@ edit("site/public/mcp.html", (s) => {
     must(s, block, `${app} Read/Write lists in mcp.html`);
     s = s.replace(block, `$1${code(t.read)}$2${code(t.write)}$3`);
   }
-  const labels = { analytics: "Analytics", tags: "Tags", mail: "Mail", replay: "Replay" };
+  const labels = { analytics: "Analytics", tags: "Tags", mail: "Mail", replay: "Replay", comply: "Comply" };
   for (const app of APPS) {
     const row = new RegExp(`(<tr><th scope="row">${labels[app]}</th><td>)\\d+(</td>)`);
     must(s, row, `${app} row in the mcp.html servers table`);
     s = s.replace(row, `$1${tools[app].count}$2`);
   }
   const all =
-    /(<tr><th scope="row">All services<\/th><td>)\d+(, prefixed <code>analytics_<\/code>, <code>tags_<\/code>, <code>mail_<\/code> or <code>replay_<\/code>, plus )[^<]*(?:<code>afs_[a-z_]+<\/code>(?:, | and )?)+(<\/td>)/;
+    /(<tr><th scope="row">All services<\/th><td>)\d+(, prefixed <code>analytics_<\/code>, <code>tags_<\/code>, <code>mail_<\/code>, <code>replay_<\/code> or <code>comply_<\/code>, plus )[^<]*(?:<code>afs_[a-z_]+<\/code>(?:, | and )?)+(<\/td>)/;
   must(s, all, "All services row in the mcp.html servers table");
   s = s.replace(all, `$1${total}$2${andList(gateway.map((n) => `<code>${n}</code>`))}$3`);
   const gw = /(<h3 id="gateway-tools">Gateway \()\d+ tools?(\)<\/h3>)/;

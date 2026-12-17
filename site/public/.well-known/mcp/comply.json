@@ -1,0 +1,50 @@
+{
+  "name": "com.agentfirststack/comply",
+  "title": "AgentFirstStack Comply",
+  "description": "SOC 2 readiness your agent runs (early): a compliance workspace and its scope, a readiness check over a versioned control catalog (five GitHub checks so far), daily GitHub evidence through a read-only GitHub App, and a hash-chained ledger of every write.",
+  "version": "0.1.0",
+  "websiteUrl": "https://agentfirststack.com",
+  "repository": {
+    "url": "https://github.com/StartGlobal-AI/agentfirststack",
+    "source": "github"
+  },
+  "serverInfo": {
+    "name": "comply",
+    "title": "AgentFirstStack Comply",
+    "version": "0.1.0"
+  },
+  "endpoint": "https://comply.agentfirststack.com/mcp",
+  "transport": {
+    "type": "streamable-http",
+    "url": "https://comply.agentfirststack.com/mcp"
+  },
+  "remotes": [
+    {
+      "type": "streamable-http",
+      "url": "https://comply.agentfirststack.com/mcp",
+      "supportedProtocolVersions": ["2025-11-25", "2025-06-18", "2025-03-26"],
+      "authentication": {
+        "type": "bearer",
+        "description": "API key from one unauthenticated request: POST https://agentfirststack.com/v1/signup (no email). Chat apps can connect with OAuth 2.1 instead (sign in with Google); see auth.md.",
+        "registration_url": "https://agentfirststack.com/v1/signup",
+        "documentation_url": "https://agentfirststack.com/auth.md"
+      },
+      "headers": [
+        {
+          "name": "Authorization",
+          "value": "Bearer {api_key}",
+          "isRequired": true,
+          "isSecret": true,
+          "description": "An afs_ API key from POST /v1/signup"
+        }
+      ]
+    }
+  ],
+  "capabilities": {
+    "tools": {
+      "listChanged": false
+    }
+  },
+  "toolCount": 12,
+  "documentation": "https://agentfirststack.com/llms.txt"
+}

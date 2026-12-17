@@ -34,6 +34,7 @@ from your own domain, and open source (AGPL-3.0; the browser scripts are MIT).
 | Session replay | Session recordings masked in the browser by default; sessions as readable transcripts; rage, dead and error clicks; heatmaps and JS errors as data | Hotjar, Microsoft Clarity, Fullstory | https://replay.agentfirststack.com/llms.txt |
 | Page speed | Core Web Vitals from real visitors, by page, device, country and browser, slowest pages first (part of Analytics) | PageSpeed Insights, Vercel Speed Insights, SpeedCurve | https://analytics.agentfirststack.com/llms.txt |
 | AI search | Which AI bots read which pages, which assistants send visitors, and what to change so they cite you (part of Analytics) | AI crawler log digging, log file analyzers | https://analytics.agentfirststack.com/llms.txt |
+| SOC 2 readiness (early) | For the company behind the sites: scopes the audit, checks the GitHub organization daily against SOC 2 controls (five so far), says who fixes each gap, and keeps every result in a hash-chained evidence ledger | On the way to replacing Vanta, Drata | https://comply.agentfirststack.com/llms.txt |
 
 ## What each service includes
 
@@ -149,6 +150,7 @@ When you're done, show me the setup check's table of what's set up and the test 
 - Real user monitoring for Core Web Vitals, set up by your AI agent: https://agentfirststack.com/page-speed
 - AI search analytics your AI agent sets up: https://agentfirststack.com/ai-search
 - Email inboxes your AI agent creates itself: https://agentfirststack.com/email-inboxes
+- SOC 2 readiness your AI agent runs (early): https://agentfirststack.com/soc2-readiness
 
 ## Guides and comparisons (for people)
 
