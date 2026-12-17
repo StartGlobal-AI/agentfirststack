@@ -562,6 +562,40 @@ a {
   box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--tone) 22%, #fff);
 }
 
+/* A newer product, still early: the full width of the grid, icon beside the text. */
+.card-wide {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr);
+  column-gap: 20px;
+  align-items: start;
+}
+.card-wide > :not(.card-icon) {
+  grid-column: 2;
+}
+.card-wide .card-icon {
+  grid-row: 1 / span 5;
+}
+.card-wide h3 {
+  margin-top: 8px;
+}
+.card-wide > p:not(.replaces-label) {
+  max-width: 72ch;
+}
+.early {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 650;
+  letter-spacing: 0;
+  vertical-align: 3px;
+  color: var(--deep);
+  background: color-mix(in srgb, var(--tone) 8%, #fff);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--tone) 28%, #fff);
+}
+
 /* ---------- the free band ---------- */
 .band {
   position: relative;
@@ -627,6 +661,12 @@ a {
   }
   .cards {
     grid-template-columns: 1fr;
+  }
+  .card-wide {
+    display: flex;
+  }
+  .card-wide h3 {
+    margin-top: 18px;
   }
   .setup-list li span:last-child {
     display: none;

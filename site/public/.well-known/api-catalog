@@ -78,6 +78,22 @@
           "type": "application/json"
         }
       ]
+    },
+    {
+      "anchor": "https://comply.agentfirststack.com/v1",
+      "service-doc": [
+        {
+          "href": "https://comply.agentfirststack.com/llms.txt",
+          "type": "text/markdown",
+          "title": "Comply manual"
+        }
+      ],
+      "status": [
+        {
+          "href": "https://comply.agentfirststack.com/",
+          "type": "application/json"
+        }
+      ]
     }
   ]
 }

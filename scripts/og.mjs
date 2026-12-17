@@ -3,7 +3,7 @@
  * Social preview cards (1200x630 PNG) for the site's pages, rendered from HTML with headless
  * Chrome so they use the site's own fonts and colours.
  *
- *   node scripts/og.mjs <slug> "<title>" ["<kicker>"] [analytics|tags|mail|replay|all]
+ *   node scripts/og.mjs <slug> "<title>" ["<kicker>"] [analytics|tags|mail|replay|comply|all]
  *   node scripts/og.mjs --all          # every card listed in site/og-cards.json
  *
  * Writes site/public/og/<slug>.png. Needs Google Chrome (CHROME=/path/to/chrome to override).
@@ -19,7 +19,7 @@ const PUBLIC = join(ROOT, "site", "public");
 const CHROME = process.env.CHROME || "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";
 
 // Blue only, like the marketing pages: each service a shade of it.
-const COLORS = { analytics: "#2F6BFF", tags: "#1A3FD6", mail: "#5B8CFF", replay: "#9CC2FF" };
+const COLORS = { analytics: "#2F6BFF", tags: "#1A3FD6", mail: "#5B8CFF", replay: "#9CC2FF", comply: "#7FD4FF" };
 
 /** A corner of pixels, the landing page's motif: a fixed pattern so every card looks the same. */
 function pixels() {
@@ -35,7 +35,7 @@ function pixels() {
     }
   return `<div class="px">${out}</div>`;
 }
-const LABELS = { analytics: "Analytics", tags: "Tags", mail: "Mail", replay: "Replay" };
+const LABELS = { analytics: "Analytics", tags: "Tags", mail: "Mail", replay: "Replay", comply: "Comply" };
 
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
 
@@ -105,6 +105,6 @@ if (args[0] === "--all") {
 } else if (args.length >= 2) {
   render({ slug: args[0], title: args[1], kicker: args[2] ?? "", service: args[3] ?? "all" });
 } else {
-  console.error('usage: node scripts/og.mjs <slug> "<title>" ["<kicker>"] [analytics|tags|mail|replay|all] | --all');
+  console.error('usage: node scripts/og.mjs <slug> "<title>" ["<kicker>"] [analytics|tags|mail|replay|comply|all] | --all');
   process.exit(1);
 }

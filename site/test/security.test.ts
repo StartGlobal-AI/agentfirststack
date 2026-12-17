@@ -182,12 +182,12 @@ describe("4. MCP gateway batches", () => {
     expect(tooMany.json.error.message).toContain(`at most ${MAX_BATCH}`);
     expect(serviceCalls).toHaveLength(0);
 
-    // Ten tools/list in one batch: still one call per service.
+    // Ten tools/list in one batch: still one call per service (analytics, tags, mail, replay, comply).
     const ten = await rpc(agent.key, many.slice(0, MAX_BATCH));
     expect(ten.status).toBe(200);
     expect(ten.json).toHaveLength(MAX_BATCH);
     expect(ten.json.every((a: { result?: { tools?: unknown[] } }) => (a.result?.tools?.length ?? 0) > 0)).toBe(true);
-    expect(serviceCalls.filter((c) => c.path === "/mcp")).toHaveLength(4);
+    expect(serviceCalls.filter((c) => c.path === "/mcp")).toHaveLength(5);
 
     const empty = await rpc(agent.key, []);
     expect(empty.status).toBe(400);

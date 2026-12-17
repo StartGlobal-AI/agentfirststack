@@ -1,0 +1,67 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  // Generic template: local dev, tests and the defaults for every deployment. Real deployments
+  // don't edit this file; `pnpm afs config <profile>` derives wrangler.deploy.json from it plus
+  // deploy/<profile>.json (account, domain, resource ids, vars). See docs/self-hosting.md.
+  "name": "afs-comply",
+  "main": "src/index.ts",
+  // Must stay <= the workerd bundled with @cloudflare/vitest-plugin (1.20261103).
+  "compatibility_date": "2026-08-01",
+
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "afs-comply",
+      "database_id": "00000000-0000-0000-0000-000000000000",
+      "migrations_dir": "migrations"
+    },
+    // Shared identity (accounts + API keys): bind the same database in every app so one key works
+    // everywhere. Running only this app? Delete this binding; keys then live in DB.
+    {
+      "binding": "AUTH_DB",
+      "database_name": "afs-identity",
+      // A different placeholder from DB's, so local dev and tests keep two databases, as deployed.
+      "database_id": "00000000-0000-0000-0000-000000000001",
+      "migrations_dir": "../site/migrations"
+    }
+  ],
+
+  // Burst limit on /v1/signup per IP; same namespace as the other apps, so it's one shared counter.
+  // READ_LIMITER: API-key and OAuth reads (GET/HEAD) and MCP requests per account (@afs/shared
+  // readAllowed); its own namespace (42051-42059 are comply's), kept as is by `pnpm afs config`.
+  "ratelimits": [
+    { "name": "SIGNUP_LIMITER", "namespace_id": "41001", "simple": { "limit": 5, "period": 60 } },
+    { "name": "READ_LIMITER", "namespace_id": "42051", "simple": { "limit": 300, "period": 60 } }
+  ],
+
+  // One SQLite-backed Durable Object per project: its append-only, hash-chained ledger
+  // (src/do/ledger-do.ts). The single writer, so the chain never forks.
+  "durable_objects": { "bindings": [{ "name": "LEDGER", "class_name": "LedgerDO" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["LedgerDO"] }],
+
+  // SITE_WORKER (the site Worker, internal auth with INTERNAL_TOKEN): a project created on this
+  // host (POST /v1/signup here) counts in the deployment's own analytics like one on the apex.
+  "services": [{ "binding": "SITE_WORKER", "service": "afs-site" }],
+
+  "vars": {
+    // The URL agents use. Empty = the request origin.
+    "PUBLIC_BASE_URL": "",
+    // Prefix of the API keys this app mints ("afs" everywhere, so shared keys look alike).
+    "KEY_PREFIX": "afs",
+    // open | token | closed (see @afs/shared auth)
+    "SIGNUP_MODE": "open",
+    // "true" only in local dev (.dev.vars).
+    "DEV_MODE": ""
+  },
+  // Optional fair-use vars (each also takes an UNCLAIMED_<NAME> variant):
+  // MAX_LEDGER_ENTRIES_PER_ACCOUNT_PER_DAY (default 1000).
+  // The GitHub App that collects GitHub evidence (`pnpm afs github-app <profile>` registers it and
+  // writes all five): vars GITHUB_APP_ID, GITHUB_APP_SLUG, GITHUB_APP_CLIENT_ID; secrets
+  // GITHUB_APP_CLIENT_SECRET, GITHUB_APP_PRIVATE_KEY (PEM). Without them GitHub evidence is unavailable.
+  // Secrets (wrangler secret put): SIGNUP_TOKEN, ADMIN_TOKEN, INTERNAL_TOKEN, and the two above.
+
+  // Hourly: collect the connected sources that are due (each about once a day).
+  "triggers": { "crons": ["41 * * * *"] },
+
+  "observability": { "enabled": true }
+}

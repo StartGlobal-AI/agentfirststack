@@ -12,7 +12,7 @@ export const BASE = "https://afs.test";
 export const SESSION = "__Host-afs_session";
 export const E = rawEnv as unknown as Bindings;
 
-// ---------- the services behind ANALYTICS / TAGS / MAIL / REPLAY ----------
+// ---------- the services behind ANALYTICS / TAGS / MAIL / REPLAY / COMPLY ----------
 
 /** Resources each stub service lists, per account. */
 export const fixtures = new Map<
@@ -54,7 +54,7 @@ export const failingPurges = new Set<string>();
  * A stand-in for one service: the real requireAuth() (internal auth and API keys, against the
  * same identity DB) and the real handleMcp() with two tools, so tokens are checked as for real.
  */
-function stubService(service: "analytics" | "tags" | "mail" | "replay"): Fetcher {
+function stubService(service: "analytics" | "tags" | "mail" | "replay" | "comply"): Fetcher {
   const svc = new Hono<{ Bindings: AuthBindings; Variables: { auth: AuthContext } }>();
   svc.onError(onError);
   svc.all("/mcp", (c) =>
@@ -187,6 +187,7 @@ const services = {
   TAGS: stubService("tags"),
   MAIL: stubService("mail"),
   REPLAY: stubService("replay"),
+  COMPLY: stubService("comply"),
 };
 
 /** The Worker's env with the service stubs, plus any overrides (e.g. DEV_MODE off). */

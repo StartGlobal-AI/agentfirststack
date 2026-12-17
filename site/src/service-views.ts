@@ -21,8 +21,8 @@ import { askLine } from "./views";
 
 export const serviceViews = new Hono<SiteEnv>();
 
-/** What the dashboard may read, per service. Nothing here writes or returns a secret. */
-const ALLOW: Record<Service, RegExp> = {
+/** What the dashboard may read, per service. Nothing here writes or returns a secret. Comply has no views yet. */
+const ALLOW: Partial<Record<Service, RegExp>> = {
   // Not /web-vitals/lab: it makes an outbound PageSpeed run on the project's behalf.
   analytics:
     /^(?:rollup|sites|sites\/site_[0-9a-z]{1,64}(?:\/(?:stats|timeseries|breakdown|realtime|insights|crawlers|ai-search|web-vitals|funnels|funnels\/fnl_[0-9a-z]{1,64}|goals|visitors|journeys))?)$/,
@@ -102,7 +102,7 @@ serviceViews.get("/projects/:id/data/:service/*", async (c) => {
   const url = new URL(c.req.url);
   const prefix = `/dashboard/projects/${p.id}/data/${service}/`;
   const rest = url.pathname.startsWith(prefix) ? url.pathname.slice(prefix.length) : "";
-  if (!ALLOW[service].test(rest)) return jsonError(c, 404, "not_found", "Not a dashboard report.");
+  if (!ALLOW[service]?.test(rest)) return jsonError(c, 404, "not_found", "Not a dashboard report.");
   url.searchParams.delete("format"); // JSON only
   if (service === "mail") url.searchParams.set("html", "false");
   const q = url.searchParams.toString();

@@ -265,6 +265,9 @@
 .svc-replay {
   --c: var(--green);
 }
+.svc-comply {
+  --c: var(--navy);
+}
 
 @media (max-width: 900px) {
   .page-inner {

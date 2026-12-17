@@ -15,6 +15,8 @@
 //   pnpm afs digest <profile>                             send the operator's daily summary now (OPERATOR_EMAIL) and print it
 //   pnpm afs zone-rules <profile> [--save]                compare the zone's security rules with the profile's zone_rules
 //                                                         (CLOUDFLARE_WAF_TOKEN: Zone WAF Read); --save records the live ones
+//   pnpm afs github-app <profile> [--org <github-org>] [--name "<app name>"]   register comply's GitHub App (in a browser
+//                                                         signed in to GitHub) and save its ids and keys in the profile
 //
 // Each app's wrangler.jsonc is the generic template (local dev, tests, self-host defaults). This
 // script never edits it; it derives a deploy config per app from the template plus the profile.
@@ -28,7 +30,9 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
-const APPS = ["site", "analytics", "tags", "mail", "replay"];
+const APPS = ["site", "analytics", "tags", "mail", "replay", "comply"];
+/** The order `deploy` runs in (see cmdDeploy). */
+const DEPLOY_ORDER = ["comply", ...APPS.filter((a) => a !== "comply")];
 const DEPLOY_FILE = "wrangler.deploy.json";
 
 // ---------- helpers ----------
@@ -117,7 +121,14 @@ function names(profile) {
   const p = profile.prefix || "afs";
   return {
     worker: (app) => `${p}-${app}`,
-    d1: { identity: `${p}-identity`, analytics: `${p}-analytics`, tags: `${p}-tags`, mail: `${p}-mail`, replay: `${p}-replay` },
+    d1: {
+      identity: `${p}-identity`,
+      analytics: `${p}-analytics`,
+      tags: `${p}-tags`,
+      mail: `${p}-mail`,
+      replay: `${p}-replay`,
+      comply: `${p}-comply`,
+    },
     mailBlobs: `${p}-mail-blobs`,
     // R2 bucket per app that has one: mail's message blobs, replay's recording chunks.
     r2: { mail: `${p}-mail-blobs`, replay: `${p}-replay-chunks` },
@@ -356,8 +367,11 @@ async function cmdDeploy(name, apps, opts) {
   if (secrets && !opts["skip-secrets"] && !secrets.INTERNAL_TOKEN) {
     log(`! deploy/${name}.secrets.json has no INTERNAL_TOKEN: the dashboard can't list resources. \`pnpm afs init ${name}\` adds one.`);
   }
-  // Identity first: every app authenticates against it.
-  const order = APPS.filter((a) => targets.includes(a));
+  // Identity first: every app authenticates against it. Comply goes before the site, though: the
+  // site binds to every service, Cloudflare refuses a binding to a Worker that doesn't exist yet,
+  // and comply is the service a deployment is most likely not to have yet. Its own step applies
+  // the identity migrations too (its AUTH_DB), so identity still comes first.
+  const order = DEPLOY_ORDER.filter((a) => targets.includes(a));
   for (const app of order) {
     log(`\n━━ ${app}`);
     const cfg = JSON.parse(readFileSync(join(ROOT, app, DEPLOY_FILE), "utf8"));
@@ -374,7 +388,12 @@ async function cmdDeploy(name, apps, opts) {
       if (!m.ok) die(`Migrations for ${app} ${db.binding} failed.`);
     }
     if (app === "site") keepFirstPartyRoutes(cfg);
-    if (!wrangler(app, ["deploy", "-c", DEPLOY_FILE]).ok) die(`wrangler deploy failed for ${app}.`);
+    if (!wrangler(app, ["deploy", "-c", DEPLOY_FILE]).ok)
+      die(
+        app === "site"
+          ? `wrangler deploy failed for site. If the error is about a service binding, the Worker it names doesn't exist yet: deploy that app first (pnpm afs deploy ${name} <app>), then the site.`
+          : `wrangler deploy failed for ${app}.`,
+      );
     if (secrets && !opts["skip-secrets"]) {
       const appSecrets = secretsFor(secrets, app);
       if (Object.keys(appSecrets).length) {
@@ -564,7 +583,7 @@ async function cmdCheck(name) {
   for (const [label, url] of [
     ["landing page", `${base("site")}/`],
     ["platform manual", `${base("site")}/llms.txt`],
-    ...["analytics", "tags", "mail", "replay"].map((a) => [`${a} manual`, `${base(a)}/llms.txt`]),
+    ...["analytics", "tags", "mail", "replay", "comply"].map((a) => [`${a} manual`, `${base(a)}/llms.txt`]),
   ]) {
     const r = await call(url);
     step(label, r.status === 200, url);
@@ -609,6 +628,18 @@ async function cmdCheck(name) {
     const want = `${base("replay")}/r/${rsite.json.site.id}.js`;
     step("analytics: tracker answer names the replay loader", pv.json?.r === want, pv.json?.r ?? `HTTP ${pv.status}`);
   }
+  // Comply keeps every workspace and ledger for good, so the check only reads: the readiness
+  // check answers for a project without a workspace and creates nothing.
+  const ready = await call(`${base("comply")}/v1/readiness`, { headers: H });
+  step("comply: readiness check with the shared key", ready.status === 200 && ready.json?.workspace === null, `HTTP ${ready.status}`);
+  if (profile.vars?.comply?.GITHUB_APP_SLUG) {
+    const src = await call(`${base("comply")}/v1/sources`, { headers: H });
+    step(
+      "comply: GitHub App configured (ids and both secrets)",
+      src.json?.github_app === "configured",
+      src.json?.github_app ?? `HTTP ${src.status}`,
+    );
+  }
   // The user-content domain: each route reaches its Worker, which serves only share pages there.
   const uc = userContentDomain(profile);
   if (uc) {
@@ -632,7 +663,7 @@ async function cmdCheck(name) {
   }
   const claim = await call(`${base("site")}/v1/claim-link`, { method: "POST", headers: H });
   step("claim link", claim.status === 201 && String(claim.json?.url ?? "").startsWith(`${base("site")}/claim/`));
-  for (const app of ["analytics", "tags", "mail", "replay"]) {
+  for (const app of ["analytics", "tags", "mail", "replay", "comply"]) {
     const t = await call(`${base(app)}/mcp`, {
       method: "POST",
       headers: { ...H, accept: "application/json, text/event-stream" },
@@ -924,6 +955,112 @@ async function cmdZoneRules(name, opts) {
   log("\n✔ The zone's security rules match the profile.");
 }
 
+/** The GitHub App comply reads organizations with: read-only, no webhooks, installable by any organization. */
+export function githubAppManifest(profile, { name, redirectUrl }) {
+  const base = `https://${hostOf(profile, "comply")}`;
+  return {
+    name,
+    url: base,
+    description:
+      "Reads GitHub settings (two-factor requirement, branch protection, Dependabot) as SOC 2 evidence for AgentFirstStack Comply. Read-only.",
+    hook_attributes: { url: `${base}/github/webhook`, active: false },
+    redirect_url: redirectUrl,
+    callback_urls: [`${base}/github/callback`],
+    setup_url: `${base}/github/setup`,
+    setup_on_update: false,
+    request_oauth_on_install: false,
+    public: true,
+    // Only what the collected controls read. New controls that need more ask owners to approve it then.
+    default_permissions: { administration: "read", organization_administration: "read", members: "read", metadata: "read" },
+    default_events: [],
+  };
+}
+
+/**
+ * Register the deployment's GitHub App for comply with GitHub's manifest flow: a page on
+ * localhost posts the manifest to GitHub, the person (signed in to GitHub) confirms, GitHub sends a
+ * code back to the page, and the code is exchanged for the app's ids and keys. The ids go into
+ * deploy/<profile>.json (vars.comply), the client secret and private key into the secrets file
+ * (comply). Nothing is deployed: `pnpm afs deploy <profile> comply` after.
+ */
+async function cmdGithubApp(name, opts) {
+  const profile = loadProfile(name);
+  const secrets = loadSecrets(name);
+  if (!secrets) die(`No deploy/${name}.secrets.json. Run \`pnpm afs init ${name}\` first.`);
+  const have = profile.vars?.comply?.GITHUB_APP_SLUG;
+  if (have && !opts.force) die(`deploy/${name}.json already has a GitHub App (${have}). Pass --force to register another one.`);
+  const port = Number(opts.port ?? 8899);
+  const appName = String(opts.name ?? `Comply ${profile.domain}`).slice(0, 34);
+  const state = randomBytes(16).toString("hex");
+  const manifest = githubAppManifest(profile, { name: appName, redirectUrl: `http://localhost:${port}/callback` });
+  const org = opts.org ? String(opts.org) : null;
+  const action = `https://github.com/${org ? `organizations/${encodeURIComponent(org)}/` : ""}settings/apps/new?state=${state}`;
+  const esc = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+  const { createServer } = await import("node:http");
+  const app = await new Promise((resolve, reject) => {
+    const timer = setTimeout(() => {
+      server.close();
+      reject(new Error("No answer from GitHub within 15 minutes."));
+    }, 15 * 60_000);
+    const server = createServer(async (req, res) => {
+      const url = new URL(req.url ?? "/", `http://localhost:${port}`);
+      if (url.pathname === "/") {
+        res.writeHead(200, { "content-type": "text/html; charset=utf-8" });
+        res.end(
+          `<!doctype html><form id="f" method="post" action="${esc(action)}"><input type="hidden" name="manifest" value="${esc(JSON.stringify(manifest))}"><p>Registering "${esc(appName)}" for ${esc(manifest.url)} on GitHub&hellip;</p><button>Continue on GitHub</button></form><script>document.getElementById("f").submit()</script>`,
+        );
+        return;
+      }
+      if (url.pathname !== "/callback") {
+        res.writeHead(404);
+        res.end();
+        return;
+      }
+      const code = url.searchParams.get("code");
+      if (url.searchParams.get("state") !== state || !code) {
+        res.writeHead(400, { "content-type": "text/plain" });
+        res.end("This answer isn't for this registration. Start again.");
+        return;
+      }
+      const r = await fetch(`https://api.github.com/app-manifests/${encodeURIComponent(code)}/conversions`, {
+        method: "POST",
+        headers: { accept: "application/vnd.github+json", "user-agent": "AgentFirstStack-afs", "x-github-api-version": "2022-11-28" },
+      }).catch((e) => ({ status: 0, json: async () => ({ message: String(e) }) }));
+      const j = await r.json().catch(() => null);
+      clearTimeout(timer);
+      server.close();
+      if (r.status !== 201 || !j?.id || !j?.pem) {
+        res.writeHead(502, { "content-type": "text/plain" });
+        res.end("GitHub didn't hand over the app. See the terminal.");
+        reject(new Error(`GitHub answered HTTP ${r.status}: ${JSON.stringify(j).slice(0, 300)}`));
+        return;
+      }
+      res.writeHead(200, { "content-type": "text/html; charset=utf-8" });
+      res.end(`<!doctype html><p>GitHub App <b>${esc(j.slug)}</b> registered. You can close this tab and go back to the terminal.</p>`);
+      resolve(j);
+    });
+    server.listen(port, "localhost", () => {
+      log(`Open http://localhost:${port}/ in a browser signed in to GitHub${org ? ` as an owner of ${org}` : ""}.`);
+      const owner = org ? ` under the ${org} organization` : " under your account";
+      log(`It registers "${appName}" (read-only, no webhooks) for ${manifest.url}${owner}; confirm on GitHub.`);
+    });
+  }).catch((e) => die(e.message));
+  profile.vars ??= {};
+  profile.vars.comply = {
+    ...(profile.vars.comply ?? {}),
+    GITHUB_APP_ID: String(app.id),
+    GITHUB_APP_SLUG: app.slug,
+    GITHUB_APP_CLIENT_ID: app.client_id,
+  };
+  saveProfile(profile);
+  secrets.comply = { ...(secrets.comply ?? {}), GITHUB_APP_CLIENT_SECRET: app.client_secret, GITHUB_APP_PRIVATE_KEY: app.pem };
+  writeFileSync(secretsPath(name), `${JSON.stringify(secrets, null, 2)}\n`, { mode: 0o600 });
+  log(`\n✔ Registered https://github.com/apps/${app.slug} (id ${app.id}).`);
+  log(`  deploy/${name}.json: vars.comply GITHUB_APP_ID, GITHUB_APP_SLUG, GITHUB_APP_CLIENT_ID`);
+  log(`  deploy/${name}.secrets.json: comply GITHUB_APP_CLIENT_SECRET, GITHUB_APP_PRIVATE_KEY (back the file up)`);
+  log(`Next: pnpm afs deploy ${name} comply`);
+}
+
 // ---------- main ----------
 
 const isMain = process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1];
@@ -934,7 +1071,7 @@ if (isMain) {
     log(
       readFileSync(fileURLToPath(import.meta.url), "utf8")
         .split("\n")
-        .slice(1, 18)
+        .slice(1, 20)
         .join("\n")
         .replace(/^\/\/ ?/gm, ""),
     );
@@ -973,6 +1110,9 @@ if (isMain) {
       break;
     case "zone-rules":
       await cmdZoneRules(name, opts);
+      break;
+    case "github-app":
+      await cmdGithubApp(name, opts);
       break;
     default:
       help();

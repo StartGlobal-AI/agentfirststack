@@ -9,7 +9,7 @@ agentfirststack.com, so this path is exercised on every release.
 - A Cloudflare account on the **Workers Paid** plan. Queues and Email Sending to arbitrary
   recipients need it; everything else runs on Free.
 - A domain whose DNS is on Cloudflare (a zone in that account). The landing page and signup go on
-  the apex, the services on `analytics.`, `tags.`, `mail.` and `replay.` subdomains, and inboxes
+  the apex, the services on `analytics.`, `tags.`, `mail.`, `replay.` and `comply.` subdomains, and inboxes
   on the apex (`anything@yourdomain`) unless you set a separate `mail_domain`. Optional extra
   zones: a [user-content domain](#a-user-content-domain-optional) for share pages and a
   [second shared inbox domain](#a-second-shared-inbox-domain-optional).
@@ -28,7 +28,7 @@ pnpm install
 # 1. Create the D1 databases, R2 buckets and queues; write deploy/mystack.json and its secrets file
 pnpm afs init mystack --domain example.com --account <your-account-id>
 
-# 2. Generate configs, apply D1 migrations, deploy the five Workers, set their secrets
+# 2. Generate configs, apply D1 migrations, deploy the six Workers, set their secrets
 pnpm afs deploy mystack
 
 # 3. Mail only: Email Routing catch-all to the mail Worker + Email Sending for the domain
@@ -144,13 +144,18 @@ pnpm afs check mystack
 Migrations are forward-only and additive (see [operations.md](operations.md)), so deploying a
 newer version over an older one is safe. Read `CHANGELOG.md` before upgrading across versions.
 
+A release that adds an app (comply was the sixth) needs its resources first: run
+`pnpm afs init mystack` again, which creates what's missing (comply's D1 database,
+`<prefix>-comply`) and keeps everything else, then deploy. `deploy` runs comply before the site,
+because the site binds to it and Cloudflare refuses a binding to a Worker that doesn't exist yet.
+
 ## Secrets
 
 `deploy/mystack.secrets.json` is created by `init` and is git-ignored. Back it up outside the
 repository.
 
 - `ADMIN_TOKEN`: operator access (signup when closed, admin-only mail features).
-- `INTERNAL_TOKEN` (top level, set on all five Workers): lets the site call the services as a
+- `INTERNAL_TOKEN` (top level, set on all six Workers): lets the site call the services as a
   project over service bindings: the dashboard, the setup check and test, and erasing deleted
   projects. `init` generates it (and adds it to an older secrets file when you re-run it). Without
   it the dashboard and the setup check show the services as unavailable, deleted projects are
@@ -289,6 +294,34 @@ share link isn't a report against your main domain):
 New share links then point there; a valid old link (`replay.<domain>/play/...`,
 `analytics.<domain>/share/...`) answers 301 to its new URL. Those Workers serve only the share pages
 on that host. Without the field everything stays on the service hosts.
+
+## GitHub evidence for comply (optional)
+
+Comply reads a customer's GitHub organization through a GitHub App that your deployment owns:
+read-only (organization administration, members, repository administration and metadata), no
+webhooks, installable by any organization. Without one, comply's GitHub controls say
+`unavailable` and `POST /v1/sources` answers `503 not_configured`.
+
+1. `pnpm afs github-app mystack --org <your-github-org>` prints a localhost address. Open it in a
+   browser signed in to GitHub as an owner of that organization (leave out `--org` to register it
+   under your own account), confirm on GitHub, and come back to the terminal. GitHub App names are
+   unique across GitHub: the default is `Comply <your domain>`; pass `--name` for another.
+2. It writes `vars.comply` (`GITHUB_APP_ID`, `GITHUB_APP_SLUG`, `GITHUB_APP_CLIENT_ID`) into
+   `deploy/mystack.json` and `comply.GITHUB_APP_CLIENT_SECRET` and `comply.GITHUB_APP_PRIVATE_KEY` into
+   the secrets file. Back the secrets file up.
+3. `pnpm afs deploy mystack comply`, then `pnpm afs check mystack`, which checks all five values
+   arrived.
+
+To register it by hand instead (github.com, Settings, Developer settings, GitHub Apps, New): homepage
+`https://comply.<domain>`; callback URL `https://comply.<domain>/github/callback`; setup URL
+`https://comply.<domain>/github/setup`; "Request user authorization during installation" off;
+webhook off; the four read permissions above; "Any account" can install it. Then put the app's
+id, slug and client id in `vars.comply`, a client secret and a private key (the PEM GitHub
+downloads) in the secrets file's `comply` block, and deploy comply.
+
+Comply never stores a GitHub token: each collection mints a one-hour installation token with the
+private key. To rotate the key, generate a new one in the app's settings, replace
+`GITHUB_APP_PRIVATE_KEY`, deploy comply, then delete the old key on GitHub.
 
 ## A second shared inbox domain (optional)
 

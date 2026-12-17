@@ -1,6 +1,6 @@
 # Architecture
 
-AgentFirstStack is five Cloudflare Workers that share one identity database. Each service is
+AgentFirstStack is six Cloudflare Workers that share one identity database. Each service is
 usable on its own, and each is built the same way: Hono routes and MCP tools on top of one service
 layer, D1 for configuration, a Durable Object per hot entity, R2 for blobs and Queues for delivery
 that has to be retried.
@@ -49,6 +49,17 @@ the sessions they are linked to. Replay's signed webhooks (survey responses, seg
 error groups, signal spikes) are D1 delivery rows sent right away and retried by the site DO's own
 alarm, so replay needs no queue. Saved segments, event definitions, surveys and webhooks are D1
 config; tags, labels, notes, responses and attention data live in the DO with the session.
+
+Comply (`comply.*`, design in `docs/proposals/comply.md`) is SOC 2 readiness that the agent runs.
+D1 holds one compliance workspace per project with its scope. The control catalog is versioned code
+(`comply/src/catalog`). A `LedgerDO` per project (SQLite, the single writer) keeps an
+append-only, hash-chained ledger of every write, with who made it. The readiness check
+(`GET /v1/readiness`) judges each control from the scope and the newest receipt in the ledger, the
+way the setup check judges a setup. GitHub evidence comes through the deployment's own GitHub App
+(read-only, no webhooks): an organization owner connects it through a link and GitHub's OAuth sign-in,
+and an hourly cron collects each connected source about once a day with a one-hour installation
+token, writing one receipt per control into the ledger. Comply stores no GitHub token. Comply
+deletes nothing: the platform's purge leaves its workspace and ledger in place.
 
 ## First-party collection
 
@@ -169,8 +180,8 @@ Errors are always `{"error":{"code","message","hint","details"}}`. The hint tell
 recover.
 
 The site also runs an **MCP gateway** at `/mcp` (`site/src/mcp-gateway.ts`): a stateless JSON-RPC
-router that merges every service's tools with an `analytics_` / `tags_` / `mail_` / `replay_`
-prefix and forwards each call over a service binding with the caller's own key, so one connector
+router that merges every service's tools with an `analytics_` / `tags_` / `mail_` / `replay_` /
+`comply_` prefix and forwards each call over a service binding with the caller's own key, so one connector
 covers the whole platform with the same scoping and errors as the services themselves. It adds seven
 tools of its own: `afs_check_setup` (`GET /v1/setup`), `afs_test_setup` and `afs_check_test_visit`
 (`/v1/setup/test`), `afs_get_usage` (`GET /v1/usage`), `afs_create_claim_link`, `afs_update_project`

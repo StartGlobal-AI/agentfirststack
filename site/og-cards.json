@@ -126,6 +126,12 @@
     "service": "replay"
   },
   {
+    "slug": "soc2-readiness",
+    "title": "SOC\u00a02 readiness your AI agent runs",
+    "kicker": "Early: your agent scopes the audit, checks GitHub daily against SOC\u00a02 controls and keeps a hash-chained evidence ledger.",
+    "service": "comply"
+  },
+  {
     "slug": "page-speed",
     "title": "Core Web Vitals from real visitors",
     "kicker": "LCP, INP and CLS at p75 by page, device, country and browser, set up by your agent.",

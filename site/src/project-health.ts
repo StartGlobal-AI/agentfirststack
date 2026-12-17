@@ -29,7 +29,7 @@ import { type Service, callService } from "./services";
  */
 
 export const USAGE_SERVICES: Service[] = ["analytics", "tags", "mail", "replay"];
-const BINDING = { analytics: "ANALYTICS", tags: "TAGS", mail: "MAIL", replay: "REPLAY" } as const;
+const BINDING = { analytics: "ANALYTICS", tags: "TAGS", mail: "MAIL", replay: "REPLAY", comply: "COMPLY" } as const;
 
 /** One cap as the services report it (mail/src/service/usage.ts is the reference). */
 export interface UsageItem {

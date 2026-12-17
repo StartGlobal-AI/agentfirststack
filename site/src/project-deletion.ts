@@ -40,9 +40,12 @@ import { type Service, callService } from "./services";
 
 export const RESTORE_DAYS = 7;
 
-/** The services that hold a project's data, purged in this order. */
+/**
+ * The services that hold a project's data, purged in this order. Not comply: it deletes no
+ * evidence, ever, and has nothing else to remove until it holds sources' tokens.
+ */
 const PURGED: Service[] = ["analytics", "tags", "mail", "replay"];
-const BINDING = { analytics: "ANALYTICS", tags: "TAGS", mail: "MAIL", replay: "REPLAY" } as const;
+const BINDING = { analytics: "ANALYTICS", tags: "TAGS", mail: "MAIL", replay: "REPLAY", comply: "COMPLY" } as const;
 
 export interface DeletionState {
   id: string;

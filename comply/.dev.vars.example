@@ -1,0 +1,18 @@
+# Copy to .dev.vars for `pnpm dev`. Never commit .dev.vars.
+DEV_MODE=true
+# Optional: open | token | closed
+# SIGNUP_MODE=open
+# SIGNUP_TOKEN=
+# ADMIN_TOKEN=
+# Optional: same value as the site's; lets the site's dashboard and MCP gateway read this app as a
+# project (x-afs-internal over a service binding).
+# INTERNAL_TOKEN=
+# Optional: a GitHub App for GitHub evidence (register one with `pnpm afs github-app <profile>`, or
+# by hand: docs/self-hosting.md, GitHub evidence). Its callback URL must point at this dev server.
+# GITHUB_APP_ID=
+# GITHUB_APP_SLUG=
+# GITHUB_APP_CLIENT_ID=
+# GITHUB_APP_CLIENT_SECRET=
+# GITHUB_APP_PRIVATE_KEY="-----BEGIN RSA PRIVATE KEY-----\n...\n-----END RSA PRIVATE KEY-----"
+# Optional fair-use controls (README "Config"; each also takes an UNCLAIMED_<NAME> variant):
+# MAX_LEDGER_ENTRIES_PER_ACCOUNT_PER_DAY=
